@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_WAVE_HPP_
-#define FAST_WFC_WAVE_HPP_
+#pragma once
 
 #include <random>
 #include <vector>
@@ -89,5 +88,3 @@ public:
   int get_min_entropy(std::minstd_rand &gen) const noexcept;
 
 };
-
-#endif // FAST_WFC_WAVE_HPP_

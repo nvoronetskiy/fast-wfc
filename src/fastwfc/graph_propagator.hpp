@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_GRAPH_PROPAGATOR_HPP_
-#define FAST_WFC_GRAPH_PROPAGATOR_HPP_
+#pragma once
 
 #include "graph.hpp"
 #include <tuple>
@@ -47,5 +46,3 @@ public:
   void add_to_propagator(int vertex, unsigned pattern) noexcept;
   void propagate(Wave &wave) noexcept;
 };
-
-#endif // FAST_WFC_GRAPH_PROPAGATOR_HPP_

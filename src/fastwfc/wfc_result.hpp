@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_WFC_RESULT_HPP_
-#define FAST_WFC_WFC_RESULT_HPP_
+#pragma once
 
 #include "graph.hpp"
 #include "graph_propagator.hpp"
@@ -98,5 +97,3 @@ inline bool WFCResult::satisfies(const Graph &graph,
   }
   return true;
 }
-
-#endif // FAST_WFC_WFC_RESULT_HPP_

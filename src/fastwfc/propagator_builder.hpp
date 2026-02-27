@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_PROPAGATOR_BUILDER_HPP_
-#define FAST_WFC_PROPAGATOR_BUILDER_HPP_
+#pragma once
 
 #include "graph_propagator.hpp"
 #include "types.hpp"
@@ -49,5 +48,3 @@ public:
   /** Build the propagator state. */
   GraphPropagator::PropagatorState build() { return std::move(state_); }
 };
-
-#endif // FAST_WFC_PROPAGATOR_BUILDER_HPP_

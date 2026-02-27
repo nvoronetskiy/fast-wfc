@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_PROPAGATOR_FACTORIES_HPP_
-#define FAST_WFC_PROPAGATOR_FACTORIES_HPP_
+#pragma once
 
 #include "graph_propagator.hpp"
 #include "propagator_builder.hpp"
@@ -60,5 +59,3 @@ inline GraphPropagator::PropagatorState make_fully_connected_propagator(unsigned
 inline GraphPropagator::PropagatorState make_empty_propagator() {
   return PropagatorBuilder(2, 4).build();
 }
-
-#endif // FAST_WFC_PROPAGATOR_FACTORIES_HPP_

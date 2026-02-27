@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_WFC_ADAPTERS_HPP_
-#define FAST_WFC_WFC_ADAPTERS_HPP_
+#pragma once
 
 #include <optional>
 #include <vector>
@@ -40,5 +39,3 @@ run_wfc_rectangular(const WFCConfigBuilder &cfg,
   return run_wfc_rectangular(g, cfg.height(), cfg.width(), cfg.pattern_frequencies,
                              cfg.propagator, cfg.seed(), std::move(callbacks));
 }
-
-#endif // FAST_WFC_WFC_ADAPTERS_HPP_

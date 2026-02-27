@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_GRAPH_HPP_
-#define FAST_WFC_GRAPH_HPP_
+#pragma once
 
 #include "types.hpp"
 #include <vector>
@@ -198,5 +197,3 @@ inline Graph make_rectangular_lattice(int height, int width, bool periodic) {
   }
   return g;
 }
-
-#endif // FAST_WFC_GRAPH_HPP_

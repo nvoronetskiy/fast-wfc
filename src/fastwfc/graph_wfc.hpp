@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_GRAPH_WFC_HPP_
-#define FAST_WFC_GRAPH_WFC_HPP_
+#pragma once
 
 #include <functional>
 #include <optional>
@@ -50,5 +49,3 @@ public:
   /** Run until done. Returns pattern IDs per vertex, or nullopt on failure. */
   std::optional<std::vector<unsigned>> run() noexcept;
 };
-
-#endif // FAST_WFC_GRAPH_WFC_HPP_

@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_TYPES_HPP_
-#define FAST_WFC_TYPES_HPP_
+#pragma once
 
 #include <cstddef>
 
@@ -23,5 +22,3 @@ struct EdgeIndex {
   constexpr explicit EdgeIndex(int e = 0) noexcept : value(e) {}
   constexpr operator int() const noexcept { return value; }
 };
-
-#endif // FAST_WFC_TYPES_HPP_

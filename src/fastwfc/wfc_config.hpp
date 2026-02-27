@@ -1,5 +1,4 @@
-#ifndef FAST_WFC_WFC_CONFIG_HPP_
-#define FAST_WFC_WFC_CONFIG_HPP_
+#pragma once
 
 #include "graph_propagator.hpp"
 #include <functional>
@@ -69,5 +68,3 @@ using WFCCollapseCallback = std::function<void(int, unsigned)>;
 
 /** Callback: on_progress(fraction_collapsed in [0,1]). */
 using WFCProgressCallback = std::function<void(double)>;
-
-#endif // FAST_WFC_WFC_CONFIG_HPP_
