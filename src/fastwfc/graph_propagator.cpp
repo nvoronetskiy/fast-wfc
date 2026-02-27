@@ -1,10 +1,11 @@
 #include "graph_propagator.hpp"
 #include "wave.hpp"
 
-GraphPropagator::GraphPropagator(const Graph &g, PropagatorState propagator) noexcept
+GraphPropagator::GraphPropagator(const Graph &g,
+                                 const PropagatorState &propagator) noexcept
     : graph(g), patterns_size(propagator.size()),
       num_directions(g.edge_direction.empty() ? 0 : g.max_edge_direction() + 1),
-      propagator_state(std::move(propagator)),
+      propagator_state(propagator),
       compatible(static_cast<size_t>(g.num_vertices) * patterns_size *
                  static_cast<size_t>(num_directions)) {
   propagating.reserve(static_cast<size_t>(g.num_vertices) * patterns_size);

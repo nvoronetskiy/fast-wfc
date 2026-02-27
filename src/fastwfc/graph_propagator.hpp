@@ -44,7 +44,7 @@ private:
   void init_compatible() noexcept;
 
 public:
-  GraphPropagator(const Graph &g, PropagatorState propagator) noexcept;
+  GraphPropagator(const Graph &g, const PropagatorState &propagator) noexcept;
 
   void add_to_propagator(int vertex, unsigned pattern) noexcept;
   void propagate(Wave &wave) noexcept;

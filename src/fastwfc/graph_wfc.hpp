@@ -35,8 +35,8 @@ private:
   double progress_fraction() const noexcept;
 
 public:
-  GraphWFC(const Graph &g, std::vector<double> pattern_freq,
-           GraphPropagator::PropagatorState prop_state, int seed,
+  GraphWFC(const Graph &g, const std::vector<double> &pattern_freq,
+           const GraphPropagator::PropagatorState &prop_state, int seed,
            GraphWFCCallbacks cbs = {}) noexcept;
 
   enum ObserveStatus { success, failure, to_continue };

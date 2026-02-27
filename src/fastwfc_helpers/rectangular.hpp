@@ -93,11 +93,10 @@ struct RectangularResult {
 /** Run WFC on rectangular lattice. */
 inline std::optional<RectangularResult>
 run_wfc_rectangular(const Graph &g, int height, int width,
-                    std::vector<double> pattern_freq,
-                    GraphPropagator::PropagatorState prop_state, int seed,
+                    const std::vector<double> &pattern_freq,
+                    const GraphPropagator::PropagatorState &prop_state, int seed,
                     GraphWFCCallbacks callbacks = {}) noexcept {
-  auto out = run_wfc(g, std::move(pattern_freq), std::move(prop_state), seed,
-                    std::move(callbacks));
+  auto out = run_wfc(g, pattern_freq, prop_state, seed, std::move(callbacks));
   if (!out || static_cast<int>(out->size()) != height * width)
     return std::nullopt;
   return RectangularResult(std::move(*out), height, width);
@@ -147,15 +146,15 @@ struct RectangularConfig {
   }
 };
 
-/** Run with config. */
+/** Run with config. Validation and propagator check done inside run_wfc. */
 inline std::optional<RectangularResult>
 run_wfc_rectangular(const RectangularConfig &cfg,
                     GraphWFCCallbacks callbacks = {}) noexcept {
   if (!cfg.valid()) return std::nullopt;
   Graph g = make_rectangular_lattice(cfg.height_, cfg.width_, cfg.periodic_);
-  if (!propagator_matches_graph(g, cfg.propagator)) return std::nullopt;
-  return run_wfc_rectangular(g, cfg.height_, cfg.width_, cfg.pattern_frequencies,
-                             cfg.propagator, cfg.seed_, std::move(callbacks));
+  return run_wfc_rectangular(g, cfg.height_, cfg.width_,
+                             cfg.pattern_frequencies, cfg.propagator, cfg.seed_,
+                             std::move(callbacks));
 }
 
 } // namespace fastwfc_helpers

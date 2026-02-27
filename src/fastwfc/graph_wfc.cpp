@@ -33,13 +33,15 @@ std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
   return out;
 }
 
-GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
-                   GraphPropagator::PropagatorState prop_state, int seed,
+GraphWFC::GraphWFC(const Graph &g, const std::vector<double> &pattern_freq,
+                   const GraphPropagator::PropagatorState &prop_state, int seed,
                    GraphWFCCallbacks cbs) noexcept
-    : gen(seed), patterns_frequencies(normalize(pattern_freq)), graph(g),
+    : gen(seed), patterns_frequencies(pattern_freq), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
-      nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
-      callbacks(std::move(cbs)) {}
+      nb_patterns(prop_state.size()), propagator(g, prop_state),
+      callbacks(std::move(cbs)) {
+  normalize(patterns_frequencies);
+}
 
 std::optional<std::vector<unsigned>> GraphWFC::run() noexcept {
   while (true) {
