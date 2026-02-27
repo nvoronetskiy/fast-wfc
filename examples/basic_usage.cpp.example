@@ -1,0 +1,33 @@
+/**
+ * Example: basic WFC usage with rectangular lattice.
+ * Rename to .cpp and add to build to run.
+ */
+#include "fastwfc/graph.hpp"
+#include "fastwfc/propagator_builder.hpp"
+#include "fastwfc/run_wfc.hpp"
+#include "fastwfc/types.hpp"
+#include "fastwfc_helpers/rectangular.hpp"
+#include "fastwfc_helpers/quad_propagators.hpp"
+
+#include <iostream>
+#include <vector>
+
+int main() {
+  using namespace fastwfc_helpers;
+
+  // Build 8x8 toroidal grid
+  Graph g = make_rectangular_lattice(8, 8, true);
+
+  // Simple 2-pattern chess-like propagator
+  auto prop = make_chess_propagator();
+
+  // Run WFC with seed for reproducibility
+  auto result = run_wfc(g, {1.0, 1.0}, prop, 42u);
+
+  if (result) {
+    std::cout << "Success: " << result->size() << " cells\n";
+  } else {
+    std::cerr << "Failed: " << WFCRunResult::error_message(result.get_error()) << "\n";
+  }
+  return 0;
+}

@@ -2,6 +2,7 @@
 
 #include "graph_propagator.hpp"
 #include "types.hpp"
+#include <stdexcept>
 #include <unordered_set>
 #include <vector>
 
@@ -17,6 +18,8 @@ class PropagatorBuilder {
 public:
   explicit PropagatorBuilder(unsigned num_patterns, int max_degree)
       : num_patterns_(num_patterns), max_degree_(max_degree) {
+    if (max_degree < 0)
+      throw std::invalid_argument("PropagatorBuilder: max_degree must be >= 0");
     state_.resize(num_patterns);
     const size_t nslots =
         static_cast<size_t>(num_patterns) * static_cast<size_t>(max_degree > 0 ? max_degree : 0);
@@ -35,7 +38,7 @@ public:
   }
 
   /** Same as add_rule but returns true if added, false if invalid or duplicate. */
-  bool try_add_rule(PatternId pattern_a, EdgeIndex direction, PatternId pattern_b) {
+  [[nodiscard]] bool try_add_rule(PatternId pattern_a, EdgeIndex direction, PatternId pattern_b) {
     unsigned pa = pattern_a.value, pb = pattern_b.value;
     int d = direction.value;
     if (pa >= num_patterns_ || pb >= num_patterns_ || d < 0 || d >= max_degree_)

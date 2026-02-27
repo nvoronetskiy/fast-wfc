@@ -8,12 +8,13 @@
 
 #include "graph.hpp"
 #include "graph_propagator.hpp"
+#include "types.hpp"
 #include "wave.hpp"
 
 /** Callbacks for visualization / debugging. */
 struct GraphWFCCallbacks {
   /** Called when a vertex is collapsed to a pattern. */
-  std::function<void(int vertex, unsigned pattern)> on_collapse;
+  std::function<void(VertexId vertex, PatternId pattern)> on_collapse;
   /** Called with progress in [0,1] (fraction of collapsed cells). */
   std::function<void(double)> on_progress;
   /** Called when a contradiction is detected (before returning failure). */
@@ -22,9 +23,10 @@ struct GraphWFCCallbacks {
 
 /** (vertex, pattern) for initial constraints. */
 struct InitialConstraint {
-  int vertex = 0;
-  unsigned pattern = 0;
+  VertexId vertex{0};
+  PatternId pattern{0};
   constexpr InitialConstraint() = default;
+  constexpr InitialConstraint(VertexId v, PatternId p) noexcept : vertex(v), pattern(p) {}
   constexpr InitialConstraint(int v, unsigned p) noexcept : vertex(v), pattern(p) {}
   constexpr InitialConstraint(std::pair<int, unsigned> p) noexcept
       : vertex(p.first), pattern(p.second) {}
@@ -70,4 +72,8 @@ public:
 
   /** Run until done. max_iterations=0 means unlimited. */
   std::optional<std::vector<unsigned>> run(size_t max_iterations = 0) noexcept;
+
+  /** Reset for restart with new seed. Reuses allocated memory. */
+  void reset(unsigned seed,
+             const std::vector<InitialConstraint> *initial = nullptr) noexcept;
 };

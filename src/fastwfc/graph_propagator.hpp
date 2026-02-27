@@ -1,6 +1,7 @@
 #pragma once
 
 #include "graph.hpp"
+#include "types.hpp"
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -38,7 +39,10 @@ private:
 public:
   GraphPropagator(const Graph &g, const PropagatorState &propagator) noexcept;
 
-  void add_to_propagator(int vertex, unsigned pattern) noexcept;
+  /** Reset to initial state (recompute compatible counts, clear propagation queue). */
+  void reset() noexcept;
+
+  void add_to_propagator(VertexId vertex, PatternId pattern) noexcept;
   void propagate(Wave &wave) noexcept;
 };
 

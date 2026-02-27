@@ -10,6 +10,26 @@
 #include <utility>
 #include <vector>
 
+/**
+ * run_wfc: run WFC algorithm on a graph.
+ *
+ * Determinism: With a fixed seed, the same (graph, pattern_freq, propagator, seed)
+ * produces the same result. The RNG (std::minstd_rand) is deterministic.
+ * Use run_wfc(..., seed) for reproducible output.
+ *
+ * Example:
+ *   Graph g = make_rectangular_lattice(10, 10, true);
+ *   PropagatorBuilder pb(2, 4);
+ *   pb.add_symmetric(PatternId(0), PatternId(1), EdgeIndex(0), EdgeIndex(1));
+ *   auto prop = pb.build();
+ *   auto result = run_wfc(g, {1.0, 1.0}, prop, 42u);
+ *   if (result) {
+ *     for (unsigned p : result->pattern_ids()) { ... }
+ *   } else {
+ *     log_error(WFCRunResult::error_message(result.get_error()));
+ *   }
+ */
+
 /** Options for run_wfc. */
 struct WFCRunOptions {
   /** Max restarts on contradiction; 0 = no restarts. */
@@ -29,6 +49,18 @@ struct WFCRunResult {
     propagator_mismatch,
     algorithm_failed
   };
+
+  /** Human-readable error message for logging. */
+  [[nodiscard]] static const char *error_message(Error e) noexcept {
+    switch (e) {
+      case Error::none: return "none";
+      case Error::invalid_graph: return "invalid graph";
+      case Error::graph_inconsistent: return "graph inconsistent";
+      case Error::propagator_mismatch: return "propagator mismatch";
+      case Error::algorithm_failed: return "algorithm failed";
+    }
+    return "unknown";
+  }
 
   std::optional<WFCResult> result;
   Error error = Error::none;
@@ -61,6 +93,14 @@ struct WFCRunResult {
     return *result;
   }
   explicit operator bool() const noexcept { return has_value(); }
+
+  /** Return result or default if error. */
+  [[nodiscard]] WFCResult value_or(WFCResult default_val) const& {
+    return result.has_value() ? *result : std::move(default_val);
+  }
+  [[nodiscard]] WFCResult value_or(WFCResult default_val) && {
+    return result.has_value() ? std::move(*result) : std::move(default_val);
+  }
 };
 
 namespace detail {
@@ -85,12 +125,14 @@ inline WFCRunResult run_wfc_impl(
     out.error = WFCRunResult::Error::propagator_mismatch;
     return out;
   }
+  std::vector<double> pf = pattern_freq;
+  GraphPropagator::PropagatorState ps = prop_state;
+  GraphWFC wfc(g, std::move(pf), std::move(ps), static_cast<unsigned>(seed),
+               callbacks, opts.initial_constraints);
   for (size_t attempt = 0; attempt <= opts.max_restarts; ++attempt) {
-    std::vector<double> pf = pattern_freq;
-    GraphPropagator::PropagatorState ps = prop_state;
-    std::uint32_t s = seed + static_cast<std::uint32_t>(attempt);
-    GraphWFC wfc(g, std::move(pf), std::move(ps), static_cast<unsigned>(s),
-                 callbacks, opts.initial_constraints);
+    if (attempt > 0) {
+      wfc.reset(seed + static_cast<unsigned>(attempt), &opts.initial_constraints);
+    }
     auto raw = wfc.run(opts.max_iterations);
     if (raw && static_cast<int>(raw->size()) == g.num_vertices) {
       out.result = WFCResult(std::move(*raw));
@@ -104,7 +146,7 @@ inline WFCRunResult run_wfc_impl(
 } // namespace detail
 
 /** Run WFC on any graph. */
-inline WFCRunResult run_wfc(
+[[nodiscard]] inline WFCRunResult run_wfc(
     const Graph &g, const std::vector<double> &pattern_freq,
     const GraphPropagator::PropagatorState &prop_state, std::uint32_t seed,
     GraphWFCCallbacks callbacks = {}, WFCRunOptions opts = {}) noexcept {
@@ -113,7 +155,7 @@ inline WFCRunResult run_wfc(
 }
 
 /** Move overloads: avoid copying when caller passes rvalues. */
-inline WFCRunResult run_wfc(
+[[nodiscard]] inline WFCRunResult run_wfc(
     const Graph &g, std::vector<double> &&pattern_freq,
     GraphPropagator::PropagatorState &&prop_state, std::uint32_t seed,
     GraphWFCCallbacks callbacks = {}, WFCRunOptions opts = {}) noexcept {

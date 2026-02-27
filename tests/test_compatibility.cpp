@@ -330,7 +330,7 @@ TEST_CASE("Initial constraints - precollapse single pattern", "[rect]") {
   auto prop = make_single_pattern_propagator();
   Graph g = make_rectangular_lattice(2, 2, true);
   WFCRunOptions opts;
-  opts.initial_constraints = {InitialConstraint(0, 0)};
+  opts.initial_constraints = {InitialConstraint(VertexId(0), PatternId(0))};
   auto out = run_wfc(g, {1.0}, prop, 42u, {}, opts);
   REQUIRE(out.has_value());
   REQUIRE((*out)[0] == 0);

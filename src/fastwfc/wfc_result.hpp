@@ -16,8 +16,8 @@ class WFCResult {
 
 public:
   WFCResult() = default;
-  WFCResult(const WFCResult &) = delete;
-  WFCResult &operator=(const WFCResult &) = delete;
+  WFCResult(const WFCResult &) = default;
+  WFCResult &operator=(const WFCResult &) = default;
   WFCResult(WFCResult &&) = default;
   WFCResult &operator=(WFCResult &&) = default;
 
@@ -34,8 +34,8 @@ public:
   const std::vector<unsigned> &pattern_ids() const noexcept { return data_; }
 
   /** Check that result satisfies the propagator. */
-  bool satisfies(const Graph &graph,
-                 const GraphPropagator::PropagatorState &propagator) const noexcept;
+  [[nodiscard]] bool satisfies(const Graph &graph,
+                               const GraphPropagator::PropagatorState &propagator) const noexcept;
 
   auto begin() const noexcept { return data_.begin(); }
   auto end() const noexcept { return data_.end(); }

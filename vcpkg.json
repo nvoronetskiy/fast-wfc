@@ -3,6 +3,7 @@
   "name": "fastwfc",
   "version": "1.0.0",
   "dependencies": [
-    "catch2"
+    "catch2",
+    "immer"
   ]
 }

@@ -1,5 +1,16 @@
 #include "graph_wfc.hpp"
+
+#include <cmath>
 #include <limits>
+
+void GraphWFC::reset(unsigned seed,
+                     const std::vector<InitialConstraint> *initial) noexcept {
+  gen.seed(seed);
+  wave.reset();
+  propagator.reset();
+  invalidate_progress_cache();
+  if (initial) apply_initial_constraints(*initial);
+}
 
 namespace {
 std::vector<double> &normalize(std::vector<double> &v) {
@@ -18,16 +29,19 @@ double GraphWFC::progress_fraction() const noexcept {
   if (cached_collapsed_ >= 0) return static_cast<double>(cached_collapsed_) / total;
   int collapsed = 0;
   for (int i = 0; i < total; ++i)
-    if (wave.is_decided(static_cast<unsigned>(i))) ++collapsed;
+    if (wave.is_decided(VertexId(i))) ++collapsed;
   cached_collapsed_ = collapsed;
   return static_cast<double>(collapsed) / total;
 }
 
 std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
   std::vector<unsigned> out(static_cast<size_t>(graph.num_vertices));
+  if (nb_patterns == 1) {
+    return out;  // all cells have pattern 0
+  }
   for (int i = 0; i < graph.num_vertices; ++i) {
     for (size_t k = 0; k < nb_patterns; ++k) {
-      if (wave.get(static_cast<unsigned>(i), static_cast<unsigned>(k))) {
+      if (wave.get(VertexId(i), PatternId(static_cast<unsigned>(k)))) {
         out[static_cast<size_t>(i)] = static_cast<unsigned>(k);
         break;
       }
@@ -57,15 +71,13 @@ GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
 void GraphWFC::apply_initial_constraints(
     const std::vector<InitialConstraint> &initial) noexcept {
   for (const auto &c : initial) {
-    int v = c.vertex;
-    unsigned p = c.pattern;
-    if (v < 0 || v >= graph.num_vertices ||
-        static_cast<size_t>(p) >= nb_patterns)
+    if (c.vertex.value < 0 || c.vertex.value >= graph.num_vertices ||
+        static_cast<size_t>(c.pattern.value) >= nb_patterns)
       continue;
     for (size_t k = 0; k < nb_patterns; ++k) {
-      if (k != p) {
-        propagator.add_to_propagator(v, static_cast<unsigned>(k));
-        wave.set(static_cast<unsigned>(v), static_cast<unsigned>(k), false);
+      if (k != c.pattern.value) {
+        propagator.add_to_propagator(c.vertex, PatternId(static_cast<unsigned>(k)));
+        wave.set(c.vertex, PatternId(static_cast<unsigned>(k)), false);
       }
     }
   }
@@ -99,35 +111,45 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   }
   if (argmin == WAVE_ALL_DECIDED) return success;
 
-  double s = 0;
+  std::vector<std::pair<size_t, double>> allowed;
+  allowed.reserve(nb_patterns);
   for (size_t k = 0; k < nb_patterns; ++k) {
-    if (wave.get(static_cast<unsigned>(argmin), static_cast<unsigned>(k)))
-      s += patterns_frequencies[k];
+    if (wave.get(VertexId(argmin), PatternId(static_cast<unsigned>(k))))
+      allowed.emplace_back(k, patterns_frequencies[k]);
   }
 
-  std::uniform_real_distribution<> dis(0, s);
-  double r = dis(gen);
-  size_t chosen = nb_patterns - 1;
-  for (size_t k = 0; k < nb_patterns; ++k) {
-    if (wave.get(static_cast<unsigned>(argmin), static_cast<unsigned>(k))) {
-      r -= patterns_frequencies[k];
+  size_t chosen;
+  if (allowed.empty()) {
+    return failure;
+  }
+  double s = 0;
+  for (const auto &[_, w] : allowed) s += w;
+  if (s <= 0 || !std::isfinite(s)) {
+    chosen = allowed[0].first;
+  } else {
+    std::uniform_real_distribution<> dis(0, s);
+    double r = dis(gen);
+    chosen = allowed.back().first;
+    for (const auto &[pat, w] : allowed) {
+      r -= w;
       if (r <= 0) {
-        chosen = k;
+        chosen = pat;
         break;
       }
     }
   }
 
-  for (size_t k = 0; k < nb_patterns; ++k) {
-    if (wave.get(static_cast<unsigned>(argmin), static_cast<unsigned>(k)) !=
-        (k == chosen)) {
-      propagator.add_to_propagator(argmin, static_cast<unsigned>(k));
-      wave.set(static_cast<unsigned>(argmin), static_cast<unsigned>(k), false);
+  VertexId argmin_v(argmin);
+  PatternId chosen_p(static_cast<unsigned>(chosen));
+  for (const auto &[k, _] : allowed) {
+    if (k != chosen) {
+      propagator.add_to_propagator(argmin_v, PatternId(static_cast<unsigned>(k)));
+      wave.set(argmin_v, PatternId(static_cast<unsigned>(k)), false);
     }
   }
   invalidate_progress_cache();
   if (callbacks.on_collapse)
-    callbacks.on_collapse(argmin, static_cast<unsigned>(chosen));
+    callbacks.on_collapse(argmin_v, chosen_p);
   if (callbacks.on_progress)
     callbacks.on_progress(progress_fraction());
   return to_continue;

@@ -1,7 +1,11 @@
 #pragma once
 
+#include "types.hpp"
+#include <algorithm>
 #include <cassert>
+#include <functional>
 #include <random>
+#include <utility>
 #include <vector>
 
 /** Per-cell entropy memo: plogp_sum, sum, log_sum, nb_patterns, entropy (AoS). */
@@ -32,6 +36,9 @@ private:
   const size_t nb_patterns;
   std::vector<bool> data;  // data[cell * nb_patterns + pattern], true = allowed
 
+  /** Min-heap of (entropy, cell_index) for get_min_entropy. Lazy; may contain stale. */
+  mutable std::vector<std::pair<double, unsigned>> entropy_heap_;
+
   size_t idx(unsigned cell, unsigned pattern) const noexcept {
     assert(nb_patterns > 0);
     return static_cast<size_t>(cell) * nb_patterns + pattern;
@@ -42,15 +49,18 @@ public:
 
   Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencies);
 
-  bool is_decided(unsigned index) const noexcept {
-    return cells_[index].nb_patterns == 1;
+  /** Reset to initial state (all patterns allowed everywhere). */
+  void reset() noexcept;
+
+  bool is_decided(VertexId cell) const noexcept {
+    return cells_[static_cast<size_t>(cell.value)].nb_patterns == 1;
   }
 
-  bool get(unsigned index, unsigned pattern) const noexcept {
-    return data[idx(index, pattern)];
+  bool get(VertexId cell, PatternId pattern) const noexcept {
+    return data[idx(static_cast<unsigned>(cell.value), static_cast<unsigned>(pattern.value))];
   }
 
-  void set(unsigned index, unsigned pattern, bool value) noexcept;
+  void set(VertexId cell, PatternId pattern, bool value) noexcept;
 
   /** Lowest-entropy undecided cell, or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
   int get_min_entropy(std::minstd_rand &gen) const noexcept;

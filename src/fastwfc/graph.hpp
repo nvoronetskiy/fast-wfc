@@ -38,16 +38,19 @@ struct Graph {
   Graph(Graph &&) = default;
   Graph &operator=(Graph &&) = default;
 
-  int degree(int v) const noexcept {
-    assert(v >= 0 && v < num_vertices);
-    return vertex_offset[static_cast<size_t>(v) + 1] - vertex_offset[static_cast<size_t>(v)];
+  int degree(VertexId v) const noexcept {
+    assert(v.value >= 0 && v.value < num_vertices);
+    return vertex_offset[static_cast<size_t>(v.value) + 1] -
+           vertex_offset[static_cast<size_t>(v.value)];
   }
+  /** Overload for int (delegates to degree(VertexId)). */
+  int degree(int v) const noexcept { return degree(VertexId(v)); }
 
   int max_degree() const noexcept {
     if (cached_max_degree_ >= -1) return cached_max_degree_;
     int m = 0;
     for (int v = 0; v < num_vertices; ++v) {
-      int d = degree(v);
+      int d = degree(VertexId(v));
       if (d > m) m = d;
     }
     cached_max_degree_ = m;
@@ -71,16 +74,24 @@ struct Graph {
   }
 };
 
-/** Check edge_reverse and edge_neighbor_direction consistency. */
+/** Check edge_reverse, edge_neighbor_direction, and vertex_offset consistency. */
 inline bool validate_graph_consistency(const Graph &g) noexcept {
   if (g.num_vertices <= 0) return true;
   if (g.vertex_offset.size() != static_cast<size_t>(g.num_vertices + 1))
     return false;
   const size_t n = g.edge_target.size();
+  if (g.vertex_offset[static_cast<size_t>(g.num_vertices)] != static_cast<int>(n))
+    return false;
+  for (int v = 0; v < g.num_vertices; ++v) {
+    if (g.vertex_offset[static_cast<size_t>(v)] > g.vertex_offset[static_cast<size_t>(v) + 1])
+      return false;
+  }
   if (g.edge_reverse.size() != n || g.edge_direction.size() != n ||
       g.edge_neighbor_direction.size() != n)
     return false;
   for (size_t i = 0; i < n; ++i) {
+    int t = g.edge_target[i];
+    if (t < 0 || t >= g.num_vertices) return false;
     int rev = g.edge_reverse[i];
     if (rev < 0 || rev >= static_cast<int>(n)) return false;
     if (g.edge_reverse[static_cast<size_t>(rev)] != static_cast<int>(i))
@@ -118,6 +129,10 @@ public:
     g.num_vertices = num_vertices_;
     if (num_vertices_ == 0) {
       g.vertex_offset = {0};
+      return g;
+    }
+    if (edges_.empty()) {
+      g.vertex_offset.resize(static_cast<size_t>(num_vertices_ + 1), 0);
       return g;
     }
 

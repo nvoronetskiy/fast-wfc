@@ -17,6 +17,11 @@ GraphPropagator::GraphPropagator(const Graph &g,
   init_compatible();
 }
 
+void GraphPropagator::reset() noexcept {
+  propagating.clear();
+  init_compatible();
+}
+
 void GraphPropagator::init_compatible() noexcept {
   if (graph.num_vertices <= 0) return;
   for (int v = 0; v < graph.num_vertices; ++v) {
@@ -33,13 +38,15 @@ void GraphPropagator::init_compatible() noexcept {
   }
 }
 
-void GraphPropagator::add_to_propagator(int vertex, unsigned pattern) noexcept {
-  for (int i = graph.vertex_offset[vertex]; i < graph.vertex_offset[vertex + 1]; ++i) {
+void GraphPropagator::add_to_propagator(VertexId vertex, PatternId pattern) noexcept {
+  int v = vertex.value;
+  unsigned p = pattern.value;
+  for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
     int d = graph.edge_direction[i];
     if (!in_bounds(d)) continue;
-    compatible[idx(vertex, pattern, d)] = 0;
+    compatible[idx(v, p, d)] = 0;
   }
-  propagating.emplace_back(vertex, pattern);
+  propagating.emplace_back(v, p);
 }
 
 void GraphPropagator::propagate(Wave &wave) noexcept {
@@ -59,8 +66,8 @@ void GraphPropagator::propagate(Wave &wave) noexcept {
         if (val == 0) continue;
         --val;
         if (val == 0) {
-          add_to_propagator(u, q);
-          wave.set(static_cast<unsigned>(u), q, false);
+          add_to_propagator(VertexId(u), PatternId(q));
+          wave.set(VertexId(u), PatternId(q), false);
         }
       }
     }
