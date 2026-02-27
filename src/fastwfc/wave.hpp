@@ -27,7 +27,7 @@ private:
   EntropyMemoisation memoisation;
   bool is_impossible;
   const size_t nb_patterns;
-  std::vector<uint8_t> data;  // data[cell * nb_patterns + pattern], 1 = allowed
+  std::vector<bool> data;  // data[cell * nb_patterns + pattern], true = allowed
 
   size_t idx(unsigned cell, unsigned pattern) const noexcept {
     return static_cast<size_t>(cell) * nb_patterns + pattern;

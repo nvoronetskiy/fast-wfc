@@ -6,13 +6,14 @@
 
 class Wave;
 
-/** Check propagator is compatible with graph (pattern count, edge slots >= max_degree). */
+/** Check propagator is compatible with graph (pattern count, edge slots > max_edge_direction). */
 inline bool propagator_matches_graph(const Graph &g,
     const std::vector<std::vector<std::vector<unsigned>>> &prop) noexcept {
   if (prop.empty()) return false;
-  int md = g.max_degree();
+  int max_dir = g.max_edge_direction();
+  if (max_dir < 0) return true;
   for (const auto &p : prop)
-    if (static_cast<int>(p.size()) < md) return false;
+    if (static_cast<int>(p.size()) <= max_dir) return false;
   return true;
 }
 
@@ -27,16 +28,18 @@ public:
 private:
   const Graph &graph;
   const std::size_t patterns_size;
-  const int max_degree;
+  const int num_directions;  // max_edge_direction + 1
   PropagatorState propagator_state;
   std::vector<std::tuple<int, unsigned>> propagating;
 
-  /** compatible[vertex][pattern][edge_dir] — count of allowed neighbors */
+  /** compatible[vertex][pattern][edge_dir] — layout (v,p,d) for cache when iterating neighbors */
   std::vector<int> compatible;
 
+  bool in_bounds(int d) const noexcept { return d >= 0 && d < num_directions; }
+
   size_t idx(int v, unsigned p, int d) const noexcept {
-    return static_cast<size_t>(v) * patterns_size * max_degree +
-           static_cast<size_t>(p) * max_degree + static_cast<size_t>(d);
+    return static_cast<size_t>(v) * patterns_size * num_directions +
+           static_cast<size_t>(p) * num_directions + static_cast<size_t>(d);
   }
   void init_compatible() noexcept;
 

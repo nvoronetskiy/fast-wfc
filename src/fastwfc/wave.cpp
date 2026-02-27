@@ -34,7 +34,7 @@ Wave::Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencie
     plogp_patterns_frequencies(get_plogp(patterns_frequencies)),
     min_abs_half_plogp(get_min_abs_half(plogp_patterns_frequencies)),
     is_impossible(false), nb_patterns(patterns_frequencies.size()),
-    data(num_vertices * patterns_frequencies.size(), 1), size(num_vertices) {
+    data(num_vertices * patterns_frequencies.size(), true), size(num_vertices) {
   double base_entropy = 0, base_s = 0;
   for (unsigned i = 0; i < nb_patterns; i++) {
     base_entropy += plogp_patterns_frequencies[i];

@@ -46,12 +46,16 @@ inline bool WFCResult::satisfies(const Graph &graph,
   if (static_cast<int>(data_.size()) != graph.num_vertices) return false;
   if (!propagator_matches_graph(graph, propagator)) return false;
 
+  int max_dir = graph.max_edge_direction();
   for (int v = 0; v < graph.num_vertices; ++v) {
     unsigned pat = data_[static_cast<size_t>(v)];
     if (pat >= propagator.size()) return false;
     for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
       int u = graph.edge_target[static_cast<size_t>(i)];
       int d = graph.edge_direction[static_cast<size_t>(i)];
+      if (d < 0 || (max_dir >= 0 && d > max_dir) ||
+          static_cast<int>(propagator[pat].size()) <= d)
+        return false;
       unsigned npat = data_[static_cast<size_t>(u)];
       const auto &allowed = propagator[pat][static_cast<size_t>(d)];
       bool ok = false;

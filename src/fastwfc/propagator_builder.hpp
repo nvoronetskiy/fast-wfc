@@ -17,8 +17,10 @@ public:
   explicit PropagatorBuilder(unsigned num_patterns, int max_degree)
       : num_patterns_(num_patterns), max_degree_(max_degree) {
     state_.resize(num_patterns);
-    for (unsigned i = 0; i < num_patterns; ++i)
+    for (unsigned i = 0; i < num_patterns; ++i) {
       state_[i].resize(static_cast<size_t>(max_degree));
+      for (auto &slot : state_[i]) slot.reserve(num_patterns);
+    }
   }
 
   /** Add rule: pattern_a can have pattern_b as neighbor in direction edge_index. */

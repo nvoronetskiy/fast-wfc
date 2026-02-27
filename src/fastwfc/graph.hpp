@@ -42,6 +42,14 @@ struct Graph {
     }
     return m;
   }
+
+  /** Max direction index used in edge_direction (propagator needs this many slots). */
+  int max_edge_direction() const noexcept {
+    int m = -1;
+    for (int d : edge_direction)
+      if (d > m) m = d;
+    return m;
+  }
 };
 
 /** Check edge_reverse and edge_neighbor_direction consistency. */
@@ -89,7 +97,16 @@ public:
   Graph build() {
     Graph g;
     g.num_vertices = num_vertices_;
-    if (num_vertices_ == 0) return g;
+    if (num_vertices_ == 0) {
+      g.vertex_offset = {0};
+      return g;
+    }
+
+    const size_t num_edges = edges_.size() * 2;
+    g.edge_target.reserve(num_edges);
+    g.edge_reverse.reserve(num_edges);
+    g.edge_direction.reserve(num_edges);
+    g.edge_neighbor_direction.reserve(num_edges);
 
     std::vector<std::vector<int>> out_edges(num_vertices_);
     for (const auto &e : edges_) {
