@@ -1,9 +1,9 @@
 # The executable
 wfc
-example/wfc_demo
+example/
+build/
+.vcpkg/
 
-# The results of the algorithm
-example/results/*
 
 # The library files
 lib/*

@@ -1,23 +1,27 @@
-cmake_minimum_required(VERSION 3.9)
-project(wfc_demo LANGUAGES CXX)
+# -----------------------------------------------------------------------------
+# wfc_demo - demo application (rapidxml, stb from vcpkg)
+# -----------------------------------------------------------------------------
 
-make_directory(results)
-
-set(CMAKE_CXX_STANDARD 17)
-set(DEFAULT_BUILD_TYPE "Release")
-
-if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-  message(STATUS "Setting build type to '${DEFAULT_BUILD_TYPE}' as none was specified.")
-  set(CMAKE_BUILD_TYPE "${DEFAULT_BUILD_TYPE}" CACHE STRING "Choose the type of build." FORCE)
+find_package(Stb REQUIRED)  # Only reached if Stb was found in root
+# rapidxml: header-only, no CMake config in vcpkg
+find_path(RAPIDXML_INCLUDE_DIR NAMES rapidxml.hpp PATH_SUFFIXES rapidxml)
+if(RAPIDXML_INCLUDE_DIR)
+  get_filename_component(RAPIDXML_INCLUDE_DIR "${RAPIDXML_INCLUDE_DIR}/.." ABSOLUTE)
+endif()
+if(NOT RAPIDXML_INCLUDE_DIR)
+  message(FATAL_ERROR "rapidxml not found. Install via vcpkg (manifest mode).")
 endif()
 
-find_library( FASTWFC_LIB
-  NAMES
-    fastwfc_static
-    )
+add_executable(wfc_demo src/lib/main.cpp)
 
-add_executable(${PROJECT_NAME} src/lib/main.cpp)
-target_link_libraries(wfc_demo ${FASTWFC_LIB})
+target_link_libraries(wfc_demo PRIVATE fastwfc)
+target_include_directories(wfc_demo PRIVATE
+  ${CMAKE_SOURCE_DIR}/src
+  ${Stb_INCLUDE_DIR}
+  ${RAPIDXML_INCLUDE_DIR}
+)
 
-target_include_directories(${PROJECT_NAME} PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/include>)
+# Results go here when running from example/
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/results)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/results)
+endif()

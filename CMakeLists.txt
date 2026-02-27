@@ -1,47 +1,46 @@
-cmake_minimum_required(VERSION 3.9)
+cmake_minimum_required(VERSION 3.14)
 project(fastwfc VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(DEFAULT_BUILD_TYPE "Release")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-  message(STATUS "Setting build type to '${DEFAULT_BUILD_TYPE}' as none was specified.")
-  set(CMAKE_BUILD_TYPE "${DEFAULT_BUILD_TYPE}" CACHE STRING "Choose the type of build." FORCE)
+  message(STATUS "Setting build type to '${DEFAULT_BUILD_TYPE}'")
+  set(CMAKE_BUILD_TYPE "${DEFAULT_BUILD_TYPE}" CACHE STRING "" FORCE)
 endif()
 
 include(GNUInstallDirs)
 
-set(SOURCE_FILES src/lib/wave.cpp src/lib/propagator.cpp src/lib/wfc.cpp)
+# -----------------------------------------------------------------------------
+# vcpkg (manifest mode) - all deps from vcpkg.json
+# -----------------------------------------------------------------------------
+# cmake -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
 
-add_library(${PROJECT_NAME}_static STATIC ${SOURCE_FILES})
-add_library(${PROJECT_NAME} SHARED ${SOURCE_FILES})
+# -----------------------------------------------------------------------------
+# Output directories: lib / bin
+# -----------------------------------------------------------------------------
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-set(LIBRARY_OUTPUT_PATH lib CACHE PATH "Build directory" FORCE)
+# -----------------------------------------------------------------------------
+# Library
+# -----------------------------------------------------------------------------
+add_subdirectory(src)
 
-target_include_directories(${PROJECT_NAME}_static PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/include>)
+# Tests
+add_subdirectory(tests)
 
-target_include_directories(${PROJECT_NAME} PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/include>)
+# -----------------------------------------------------------------------------
+# Install / Export
+# -----------------------------------------------------------------------------
+install(EXPORT FastWFCConfig
+  FILE FastWFCConfig.cmake
+  NAMESPACE FastWFC::
+  DESTINATION share/fastwfc/cmake)
+export(TARGETS fastwfc FILE FastWFCConfig.cmake NAMESPACE FastWFC::)
 
-set_target_properties(${PROJECT_NAME} PROPERTIES
-  VERSION ${PROJECT_VERSION}
-  SOVERSION 1)
-
-install(TARGETS ${PROJECT_NAME} EXPORT FastWFCConfig
-  ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  LIBRARY  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  RUNTIME  DESTINATION ${CMAKE_INSTALL_BINDIR})
-
-install(TARGETS ${PROJECT_NAME}_static EXPORT FastWFCStaticConfig
-  ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  LIBRARY  DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  RUNTIME  DESTINATION ${CMAKE_INSTALL_BINDIR})
-
-install(DIRECTORY src/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME})
-
-install(EXPORT FastWFCConfig DESTINATION share/fastwfc/cmake)
-install(EXPORT FastWFCStaticConfig DESTINATION share/fastwfc/cmake)
-
-export(TARGETS ${PROJECT_NAME} FILE FastWFCConfig.cmake)
-export(TARGETS ${PROJECT_NAME}_static FILE FastWFCStaticConfig.cmake)
+# -----------------------------------------------------------------------------
+# Testing
+# -----------------------------------------------------------------------------
+enable_testing()

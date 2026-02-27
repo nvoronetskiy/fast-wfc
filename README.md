@@ -7,34 +7,50 @@ It was called fast-wfc because at the time it introduced optimizations improving
 
 # Requirements
 
-You need a C++-17 compatible compiler, and CMake installed.
+- C++17 compiler
+- CMake 3.14+
+- [vcpkg](https://vcpkg.io/) (manifest mode) for dependencies: rapidxml, stb, catch2
 
-# Install the library
+# Build
 
-```
-git clone https://github.com/math-fehr/fast-wfc && cd fast-wfc/
-cmake .
-make install
-```
+```bash
+# Set VCPKG_ROOT if vcpkg is not in PATH
+# export VCPKG_ROOT=/path/to/vcpkg   # Linux/macOS
+# set VCPKG_ROOT=C:\path\to\vcpkg    # Windows
 
-will install the library `fastwfc` and `fastwfc_static` using CMake:
-
-# Run the examples
-
-```
-cd example/
-cmake .
-make
-./wfc_demo
+git clone https://github.com/math-fehr/fast-wfc && cd fast-wfc
+cmake --preset windows-vcpkg   # or linux-vcpkg
+cmake --build build
 ```
 
-will execute WFC on the examples defined in `example/samples.xml`, and will put the results in `example/results`.
+Or manually with toolchain:
 
-# Third-parties library
+```bash
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake
+cmake --build build
+```
 
-The files in `example/src/include/external/` come from:
-* RapidXML [https://github.com/dwd/rapidxml](https://github.com/dwd/rapidxml)
-* stb Library [https://github.com/nothings/stb](https://github.com/nothings/stb)
+# Run the demo
+
+```bash
+./build/bin/wfc_demo
+```
+
+Run from the project root; the demo reads `example/samples.xml` and writes outputs to `example/results`.
+
+# Run tests
+
+```bash
+ctest --test-dir build
+```
+
+# Third-party libraries (vcpkg)
+
+Dependencies are managed via `vcpkg.json` (manifest mode):
+
+- [rapidxml](https://vcpkg.io/package/rapidxml)
+- [stb](https://vcpkg.io/package/stb)
+- [catch2](https://vcpkg.io/package/catch2) (tests only)
 
 # Image samples
 
