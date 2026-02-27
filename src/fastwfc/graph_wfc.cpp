@@ -11,6 +11,20 @@ std::vector<double> &normalize(std::vector<double> &v) {
 }
 } // namespace
 
+double GraphWFC::progress_fraction() const noexcept {
+  int total = graph.num_vertices;
+  if (total <= 0) return 1.0;
+  int collapsed = 0;
+  for (int i = 0; i < total; ++i) {
+    int count = 0;
+    for (size_t k = 0; k < nb_patterns; ++k) {
+      if (wave.get(static_cast<unsigned>(i), static_cast<unsigned>(k))) ++count;
+    }
+    if (count == 1) ++collapsed;
+  }
+  return static_cast<double>(collapsed) / total;
+}
+
 std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
   std::vector<unsigned> out(static_cast<size_t>(graph.num_vertices));
   for (int i = 0; i < graph.num_vertices; ++i) {
@@ -25,16 +39,21 @@ std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
 }
 
 GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
-                   GraphPropagator::PropagatorState prop_state, int seed) noexcept
+                   GraphPropagator::PropagatorState prop_state, int seed,
+                   GraphWFCCallbacks cbs) noexcept
     : gen(seed), patterns_frequencies(normalize(pattern_freq)), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), 1, patterns_frequencies),
-      nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)) {}
+      nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
+      callbacks(std::move(cbs)) {}
 
 std::optional<std::vector<unsigned>> GraphWFC::run() noexcept {
   while (true) {
     ObserveStatus result = observe();
     if (result == failure) return std::nullopt;
-    if (result == success) return wave_to_output_1d();
+    if (result == success) {
+      if (callbacks.on_progress) callbacks.on_progress(1.0);
+      return wave_to_output_1d();
+    }
     propagator.propagate(wave);
   }
 }
@@ -70,22 +89,9 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
       wave.set(static_cast<unsigned>(argmin), static_cast<unsigned>(k), false);
     }
   }
+  if (callbacks.on_collapse)
+    callbacks.on_collapse(argmin, static_cast<unsigned>(chosen));
+  if (callbacks.on_progress)
+    callbacks.on_progress(progress_fraction());
   return to_continue;
-}
-
-std::optional<Array2D<unsigned>>
-GraphWFC::run_rectangular(const Graph &g, int height, int width,
-                          std::vector<double> pattern_freq,
-                          GraphPropagator::PropagatorState prop_state,
-                          int seed) noexcept {
-  auto out = GraphWFC(g, std::move(pattern_freq), std::move(prop_state), seed)
-                 .run();
-  if (!out || static_cast<int>(out->size()) != height * width)
-    return std::nullopt;
-  Array2D<unsigned> result(static_cast<size_t>(height),
-                           static_cast<size_t>(width));
-  for (int i = 0; i < height * width; ++i) {
-    result.data[static_cast<size_t>(i)] = (*out)[static_cast<size_t>(i)];
-  }
-  return result;
 }

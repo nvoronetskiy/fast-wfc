@@ -4,30 +4,24 @@
 #include <optional>
 #include <vector>
 
-#include "array2D.hpp"
 #include "graph.hpp"
 #include "graph_propagator.hpp"
-#include "graph_wfc.hpp"
+#include "wfc_adapters.hpp"
+#include "wfc_config.hpp"
+#include "wfc_result.hpp"
 
 /**
  * Configuration for the constraint-based WFC model.
  * Uses graph as base; rectangular lattice is built from height/width/periodic.
  */
 struct ConstraintWFCConfig {
-  /** Adjacency rules: propagator[pattern_id][direction] = allowed neighbor pattern IDs. */
   GraphPropagator::PropagatorState propagator;
-  /** Relative frequencies for pattern selection (weighted random). */
   std::vector<double> pattern_frequencies;
-  /** Output grid height. */
   unsigned height;
-  /** Output grid width. */
   unsigned width;
-  /** If true, output wraps (torus). */
   bool periodic = true;
-  /** Random seed for reproducibility. */
   int seed = 0;
 
-  /** Validate config. */
   bool valid() const noexcept {
     if (propagator.empty() || pattern_frequencies.empty()) return false;
     if (propagator.size() != pattern_frequencies.size()) return false;
@@ -41,17 +35,41 @@ struct ConstraintWFCConfig {
 
 /**
  * Constraint-based WFC: runs the core algorithm on rectangular lattice.
- * Returns Array2D<unsigned> of pattern IDs, or nullopt on failure.
+ * Returns WFCResult (move semantics, supports result.satisfies(graph, propagator)), or nullopt on failure.
  */
-inline std::optional<Array2D<unsigned>>
-run_constraint_wfc(const ConstraintWFCConfig &config) noexcept {
+inline std::optional<WFCResult>
+run_constraint_wfc(const ConstraintWFCConfig &config,
+                   GraphWFCCallbacks callbacks = {}) noexcept {
   if (!config.valid()) return std::nullopt;
   Graph g = make_rectangular_lattice(static_cast<int>(config.height),
                                     static_cast<int>(config.width),
                                     config.periodic);
-  return GraphWFC::run_rectangular(
+  int md = g.max_degree();
+  for (const auto &p : config.propagator)
+    if (static_cast<int>(p.size()) < md) return std::nullopt;
+  return run_wfc_rectangular(
       g, static_cast<int>(config.height), static_cast<int>(config.width),
-      config.pattern_frequencies, config.propagator, config.seed);
+      config.pattern_frequencies, config.propagator, config.seed,
+      std::move(callbacks));
+}
+
+/**
+ * Run with config builder. Example:
+ *   run_constraint_wfc(WFCConfigBuilder{}
+ *     .propagator_state(make_chess_propagator())
+ *     .frequencies({1.0, 1.0})
+ *     .height(32).width(32).periodic(true).seed(42));
+ */
+inline std::optional<WFCResult>
+run_constraint_wfc(const WFCConfigBuilder &cfg,
+                   GraphWFCCallbacks callbacks = {}) noexcept {
+  if (!cfg.valid()) return std::nullopt;
+  Graph g = make_rectangular_lattice(cfg.height_, cfg.width_, cfg.periodic_);
+  int md = g.max_degree();
+  for (const auto &p : cfg.propagator)
+    if (static_cast<int>(p.size()) < md) return std::nullopt;
+  return run_wfc_rectangular(g, cfg.height_, cfg.width_, cfg.pattern_frequencies,
+                             cfg.propagator, cfg.seed_, std::move(callbacks));
 }
 
 #endif // FAST_WFC_CONSTRAINT_WFC_HPP_

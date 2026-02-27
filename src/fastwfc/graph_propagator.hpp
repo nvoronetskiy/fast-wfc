@@ -3,8 +3,6 @@
 
 #include "array3D.hpp"
 #include "graph.hpp"
-#include "direction.hpp"
-#include <array>
 #include <tuple>
 #include <vector>
 
@@ -12,31 +10,27 @@ class Wave;
 
 /**
  * Propagator for graph-based WFC.
- * propagator[pattern][direction] = allowed neighbor pattern IDs.
- * For rectangular lattice: 4 directions (up, left, right, down).
+ * propagator[pattern][edge_index] = allowed neighbor pattern IDs.
+ * edge_index in [0, max_degree) — local edge index at each vertex.
  */
 class GraphPropagator {
 public:
-  using PropagatorState = std::vector<std::array<std::vector<unsigned>, 4>>;
+  /** propagator[pattern][edge_index] = {allowed neighbor pattern ids} */
+  using PropagatorState = std::vector<std::vector<std::vector<unsigned>>>;
 
 private:
   const Graph &graph;
   const std::size_t patterns_size;
+  const int max_degree;
   PropagatorState propagator_state;
-  const int num_directions = 4;
 
   std::vector<std::tuple<int, unsigned>> propagating;
-  Array3D<std::array<int, 4>> compatible;
+  Array3D<int> compatible;
 
   void init_compatible() noexcept;
 
 public:
-  GraphPropagator(const Graph &g, PropagatorState propagator) noexcept
-      : graph(g), patterns_size(propagator.size()),
-        propagator_state(std::move(propagator)),
-        compatible(static_cast<size_t>(g.num_vertices), patterns_size, 1) {
-    init_compatible();
-  }
+  GraphPropagator(const Graph &g, PropagatorState propagator) noexcept;
 
   void add_to_propagator(int vertex, unsigned pattern) noexcept;
   void propagate(Wave &wave) noexcept;
