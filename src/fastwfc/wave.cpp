@@ -35,7 +35,7 @@ Wave::Wave(unsigned height, unsigned width,
     plogp_patterns_frequencies(get_plogp(patterns_frequencies)),
     min_abs_half_plogp(get_min_abs_half(plogp_patterns_frequencies)),
     is_impossible(false), nb_patterns(patterns_frequencies.size()),
-    data(width * height, nb_patterns, 1), width(width), height(height),
+    data((width * height) * patterns_frequencies.size(), 1), width(width), height(height),
     size(height * width) {
   // Initialize the memoisation of entropy.
   double base_entropy = 0;
@@ -56,13 +56,9 @@ Wave::Wave(unsigned height, unsigned width,
 
 
 void Wave::set(unsigned index, unsigned pattern, bool value) noexcept {
-  bool old_value = data.get(index, pattern);
-  // If the value isn't changed, nothing needs to be done.
-  if (old_value == value) {
-    return;
-  }
-  // Otherwise, the memoisation should be updated.
-  data.get(index, pattern) = value;
+  bool old_value = data[idx(index, pattern)];
+  if (old_value == value) return;
+  data[idx(index, pattern)] = value;
   memoisation.plogp_sum[index] -= plogp_patterns_frequencies[pattern];
   memoisation.sum[index] -= patterns_frequencies[pattern];
   memoisation.log_sum[index] = log(memoisation.sum[index]);

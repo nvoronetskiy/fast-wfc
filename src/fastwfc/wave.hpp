@@ -1,7 +1,6 @@
 #ifndef FAST_WFC_WAVE_HPP_
 #define FAST_WFC_WAVE_HPP_
 
-#include "array2D.hpp"
 #include <random>
 #include <vector>
 
@@ -25,43 +24,19 @@ struct EntropyMemoisation {
  */
 class Wave {
 private:
-  /**
-   * The patterns frequencies p given to wfc.
-   */
   const std::vector<double> patterns_frequencies;
-
-  /**
-   * The precomputation of p * log(p).
-   */
   const std::vector<double> plogp_patterns_frequencies;
-
-  /**
-   * The precomputation of min (p * log(p)) / 2.
-   * This is used to define the maximum value of the noise.
-   */
   const double min_abs_half_plogp;
-
-  /**
-   * The memoisation of important values for the computation of entropy.
-   */
   EntropyMemoisation memoisation;
-
-  /**
-   * This value is set to true if there is a contradiction in the wave (all
-   * elements set to false in a cell).
-   */
   bool is_impossible;
-
-  /**
-   * The number of distinct patterns.
-   */
   const size_t nb_patterns;
 
-  /**
-   * The actual wave. data.get(index, pattern) is equal to 0 if the pattern can
-   * be placed in the cell index.
-   */
-  Array2D<uint8_t> data;
+  /** Wave: data[cell * nb_patterns + pattern], 1 = allowed */
+  std::vector<uint8_t> data;
+
+  size_t idx(unsigned cell, unsigned pattern) const noexcept {
+    return static_cast<size_t>(cell) * nb_patterns + pattern;
+  }
 
 public:
   /**
@@ -77,11 +52,9 @@ public:
   Wave(unsigned height, unsigned width,
        const std::vector<double> &patterns_frequencies) noexcept;
 
-  /**
-   * Return true if pattern can be placed in cell index.
-   */
+  /** Return true if pattern can be placed in cell index. */
   bool get(unsigned index, unsigned pattern) const noexcept {
-    return data.get(index, pattern);
+    return data[idx(index, pattern)];
   }
 
   /**

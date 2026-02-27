@@ -1,14 +1,14 @@
 /**
- * Compatibility tests for WFC - testing the core constraint propagation
- * via ConstraintWFC model. Uses propagator_factories for common propagators.
+ * Compatibility tests for WFC - testing the core constraint propagation.
+ * Uses propagator_factories for common propagators.
  */
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "constraint_wfc.hpp"
 #include "graph.hpp"
 #include "graph_wfc.hpp"
 #include "propagator_factories.hpp"
+#include "wfc_adapters.hpp"
 #include "types.hpp"
 #include "wfc_config.hpp"
 #include "wfc_result.hpp"
@@ -82,83 +82,91 @@ std::vector<double> uniform_frequencies(unsigned n) {
 // Tests
 // -----------------------------------------------------------------------------
 
-TEST_CASE("ConstraintWFC - chess 2x2 periodic valid output", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chess_propagator(), uniform_frequencies(2), 2, 2, true, 42};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - chess 2x2 periodic valid output", "[compatibility]") {
+  auto prop = make_chess_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(2))
+      .height(2).width(2).periodic(true).seed(42);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
   REQUIRE(result->height() == 2);
   REQUIRE(result->width() == 2);
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - chess 4x4 periodic valid output", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chess_propagator(), uniform_frequencies(2), 4, 4, true, 123};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - chess 4x4 periodic valid output", "[compatibility]") {
+  auto prop = make_chess_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(2))
+      .height(4).width(4).periodic(true).seed(123);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - empty propagator output fails validation", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_empty_propagator(), uniform_frequencies(2), 2, 2, true, 0};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - empty propagator output fails validation", "[compatibility]") {
+  auto prop = make_empty_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(2))
+      .height(2).width(2).periodic(true).seed(0);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE_FALSE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE_FALSE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - chain propagator valid output", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chain_propagator(), uniform_frequencies(3), 2, 2, true, 7};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - chain propagator valid output", "[compatibility]") {
+  auto prop = make_chain_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(3))
+      .height(2).width(2).periodic(true).seed(7);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - single pattern produces all zeros", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_single_pattern_propagator(), uniform_frequencies(1), 3, 4, true, 99};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - single pattern produces all zeros", "[compatibility]") {
+  auto prop = make_single_pattern_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(1))
+      .height(3).width(4).periodic(true).seed(99);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
   REQUIRE(result->height() == 3);
   REQUIRE(result->width() == 4);
   for (unsigned v : result->pattern_ids()) REQUIRE(v == 0);
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - fully connected propagator valid output", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_fully_connected_propagator(4), uniform_frequencies(4), 5, 5, true, 13};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - fully connected propagator valid output", "[compatibility]") {
+  auto prop = make_fully_connected_propagator(4);
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(4))
+      .height(5).width(5).periodic(true).seed(13);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+  REQUIRE(output_satisfies_propagator(*result, prop, true));
 }
 
-TEST_CASE("ConstraintWFC - deterministic with same seed", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chess_propagator(), uniform_frequencies(2), 2, 2, true, 111};
+TEST_CASE("WFC - deterministic with same seed", "[compatibility]") {
+  auto cfg = WFCConfigBuilder{}.propagator_state(make_chess_propagator())
+      .frequencies(uniform_frequencies(2)).height(2).width(2).periodic(true).seed(111);
 
-  auto r1 = run_constraint_wfc(cfg);
-  auto r2 = run_constraint_wfc(cfg);
+  auto r1 = run_wfc_rectangular(cfg);
+  auto r2 = run_wfc_rectangular(cfg);
 
   REQUIRE(r1.has_value());
   REQUIRE(r2.has_value());
   REQUIRE(r1->pattern_ids() == r2->pattern_ids());
 }
 
-TEST_CASE("ConstraintWFC - different seeds give potentially different output", "[compatibility]") {
+TEST_CASE("WFC - different seeds give potentially different output", "[compatibility]") {
   auto prop = make_chess_propagator();
   auto freq = uniform_frequencies(2);
 
-  auto r1 = run_constraint_wfc(ConstraintWFCConfig{prop, freq, 4, 4, true, 1});
-  auto r2 = run_constraint_wfc(ConstraintWFCConfig{prop, freq, 4, 4, true, 2});
+  auto r1 = run_wfc_rectangular(WFCConfigBuilder{}.propagator_state(prop).frequencies(freq)
+      .height(4).width(4).periodic(true).seed(1));
+  auto r2 = run_wfc_rectangular(WFCConfigBuilder{}.propagator_state(prop).frequencies(freq)
+      .height(4).width(4).periodic(true).seed(2));
 
   REQUIRE(r1.has_value());
   REQUIRE(r2.has_value());
@@ -168,31 +176,34 @@ TEST_CASE("ConstraintWFC - different seeds give potentially different output", "
   // So we just check both are valid, not that they differ
 }
 
-TEST_CASE("ConstraintWFC - non-periodic boundary handling", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chess_propagator(), uniform_frequencies(2), 2, 2, false, 55};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - non-periodic boundary handling", "[compatibility]") {
+  auto prop = make_chess_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(2))
+      .height(2).width(2).periodic(false).seed(55);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, false));
+  REQUIRE(output_satisfies_propagator(*result, prop, false));
 }
 
-TEST_CASE("ConstraintWFC - non-periodic 3x3 valid", "[compatibility]") {
-  ConstraintWFCConfig cfg{
-      make_chess_propagator(), uniform_frequencies(2), 3, 3, false, 77};
-  auto result = run_constraint_wfc(cfg);
+TEST_CASE("WFC - non-periodic 3x3 valid", "[compatibility]") {
+  auto prop = make_chess_propagator();
+  auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies(uniform_frequencies(2))
+      .height(3).width(3).periodic(false).seed(77);
+  auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, cfg.propagator, false));
+  REQUIRE(output_satisfies_propagator(*result, prop, false));
 }
 
-TEST_CASE("ConstraintWFC - invalid config returns nullopt", "[compatibility]") {
-  PropagatorState empty_prop;
-  ConstraintWFCConfig bad1{empty_prop, {}, 2, 2, true, 0};
-  REQUIRE_FALSE(run_constraint_wfc(bad1).has_value());
+TEST_CASE("WFC - invalid config returns nullopt", "[compatibility]") {
+  REQUIRE_FALSE(run_wfc_rectangular(
+      WFCConfigBuilder{}.propagator_state(PropagatorState{}).frequencies({})
+          .height(2).width(2).periodic(true).seed(0)).has_value());
 
-  ConstraintWFCConfig bad2{make_chess_propagator(), {1.0}, 2, 2, true, 0};
-  REQUIRE_FALSE(run_constraint_wfc(bad2).has_value());
+  REQUIRE_FALSE(run_wfc_rectangular(
+      WFCConfigBuilder{}.propagator_state(make_chess_propagator()).frequencies({1.0})
+          .height(2).width(2).periodic(true).seed(0)).has_value());
 }
 
 TEST_CASE("Graph - rectangular lattice structure", "[compatibility]") {
@@ -247,24 +258,26 @@ TEST_CASE("WFCConfigBuilder - fluent API", "[compatibility]") {
       .frequencies({1.0, 1.0})
       .height(4).width(4).periodic(true).seed(42);
   REQUIRE(cfg.valid());
-  auto result = run_constraint_wfc(cfg);
+  auto result = run_wfc_rectangular(cfg);
   REQUIRE(result.has_value());
   REQUIRE(result->height() == 4);
   REQUIRE(result->width() == 4);
 }
 
 TEST_CASE("Property-based: run() output satisfies propagator", "[compatibility]") {
+  auto prop = make_chess_propagator();
   for (int seed = 0; seed < 5; ++seed) {
-    ConstraintWFCConfig cfg{make_chess_propagator(), {1.0, 1.0}, 4, 4, true, seed};
-    auto result = run_constraint_wfc(cfg);
+    auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies({1.0, 1.0})
+        .height(4).width(4).periodic(true).seed(seed);
+    auto result = run_wfc_rectangular(cfg);
     REQUIRE(result.has_value());
-    REQUIRE(output_satisfies_propagator(*result, cfg.propagator, true));
+    REQUIRE(output_satisfies_propagator(*result, prop, true));
   }
 }
 
 TEST_CASE("WFCResult.satisfies() - rectangular", "[compatibility]") {
   auto prop = make_chess_propagator();
-  auto result = run_constraint_wfc(
+  auto result = run_wfc_rectangular(
       WFCConfigBuilder{}
           .propagator_state(prop)
           .frequencies({1.0, 1.0})
@@ -314,7 +327,7 @@ TEST_CASE("Callbacks - on_collapse and on_progress", "[compatibility]") {
   GraphWFCCallbacks cbs;
   cbs.on_collapse = [&](int, unsigned) { ++collapse_count; };
   cbs.on_progress = [&](double p) { last_progress = p; };
-  auto result = run_constraint_wfc(
+  auto result = run_wfc_rectangular(
       WFCConfigBuilder{}
           .propagator_state(make_chess_propagator())
           .frequencies({1.0, 1.0})

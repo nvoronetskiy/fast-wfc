@@ -7,6 +7,7 @@
 #include "graph.hpp"
 #include "graph_propagator.hpp"
 #include "graph_wfc.hpp"
+#include "wfc_config.hpp"
 #include "wfc_result.hpp"
 
 /**
@@ -27,6 +28,19 @@ run_wfc_rectangular(const Graph &g, int height, int width,
   if (!out || static_cast<int>(out->size()) != height * width)
     return std::nullopt;
   return WFCResult(std::move(*out), height, width, nullptr);
+}
+
+/** Run with config builder. */
+inline std::optional<WFCResult>
+run_wfc_rectangular(const WFCConfigBuilder &cfg,
+                    GraphWFCCallbacks callbacks = {}) noexcept {
+  if (!cfg.valid()) return std::nullopt;
+  Graph g = make_rectangular_lattice(cfg.height(), cfg.width(), cfg.periodic());
+  int md = g.max_degree();
+  for (const auto &p : cfg.propagator)
+    if (static_cast<int>(p.size()) < md) return std::nullopt;
+  return run_wfc_rectangular(g, cfg.height(), cfg.width(), cfg.pattern_frequencies,
+                             cfg.propagator, cfg.seed(), std::move(callbacks));
 }
 
 #endif // FAST_WFC_WFC_ADAPTERS_HPP_

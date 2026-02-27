@@ -1,7 +1,6 @@
 #ifndef FAST_WFC_GRAPH_PROPAGATOR_HPP_
 #define FAST_WFC_GRAPH_PROPAGATOR_HPP_
 
-#include "array3D.hpp"
 #include "graph.hpp"
 #include <tuple>
 #include <vector>
@@ -11,11 +10,9 @@ class Wave;
 /**
  * Propagator for graph-based WFC.
  * propagator[pattern][edge_index] = allowed neighbor pattern IDs.
- * edge_index in [0, max_degree) — local edge index at each vertex.
  */
 class GraphPropagator {
 public:
-  /** propagator[pattern][edge_index] = {allowed neighbor pattern ids} */
   using PropagatorState = std::vector<std::vector<std::vector<unsigned>>>;
 
 private:
@@ -23,10 +20,15 @@ private:
   const std::size_t patterns_size;
   const int max_degree;
   PropagatorState propagator_state;
-
   std::vector<std::tuple<int, unsigned>> propagating;
-  Array3D<int> compatible;
 
+  /** compatible[vertex][pattern][edge_dir] — count of allowed neighbors */
+  std::vector<int> compatible;
+
+  size_t idx(int v, unsigned p, int d) const noexcept {
+    return static_cast<size_t>(v) * patterns_size * max_degree +
+           static_cast<size_t>(p) * max_degree + static_cast<size_t>(d);
+  }
   void init_compatible() noexcept;
 
 public:
