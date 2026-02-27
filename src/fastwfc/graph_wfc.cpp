@@ -1,6 +1,8 @@
 #include "graph_wfc.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 
 void GraphWFC::reset(unsigned seed,
@@ -153,4 +155,64 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   if (callbacks.on_progress)
     callbacks.on_progress(progress_fraction());
   return to_continue;
+}
+
+std::optional<std::vector<unsigned>> GraphWFC::run_backtrack(
+    size_t max_backtrack_depth) noexcept {
+  std::function<std::optional<std::vector<unsigned>>(size_t depth)> solve;
+  solve = [this, max_backtrack_depth, &solve](
+              size_t depth) -> std::optional<std::vector<unsigned>> {
+    if (max_backtrack_depth > 0 && depth > max_backtrack_depth)
+      return std::nullopt;
+
+    int argmin = wave.get_min_entropy(gen);
+    if (argmin == WAVE_CONTRADICTION) return std::nullopt;
+    if (argmin == WAVE_ALL_DECIDED) return wave_to_output_1d();
+
+    std::vector<unsigned> allowed;
+    for (size_t k = 0; k < nb_patterns; ++k) {
+      if (wave.get(VertexId(argmin), PatternId(static_cast<unsigned>(k))))
+        allowed.push_back(static_cast<unsigned>(k));
+    }
+    if (allowed.empty()) return std::nullopt;
+
+    std::shuffle(allowed.begin(), allowed.end(), gen);
+
+    VertexId cell_v(argmin);
+    for (unsigned p : allowed) {
+      BacktrackSnapshot snap = make_backtrack_snapshot(wave, propagator);
+
+      for (size_t k = 0; k < nb_patterns; ++k) {
+        if (k != p) {
+          propagator.add_to_propagator(cell_v, PatternId(static_cast<unsigned>(k)));
+          wave.set(cell_v, PatternId(static_cast<unsigned>(k)), false);
+        }
+      }
+      propagator.propagate(wave);
+      invalidate_progress_cache();
+
+      if (wave.has_contradiction()) {
+        restore_backtrack_snapshot(wave, propagator, snap);
+        invalidate_progress_cache();
+        continue;
+      }
+
+      if (wave.all_decided()) return wave_to_output_1d();
+
+      if (max_backtrack_depth > 0 && depth + 1 > max_backtrack_depth) {
+        restore_backtrack_snapshot(wave, propagator, snap);
+        invalidate_progress_cache();
+        continue;
+      }
+
+      auto result = solve(depth + 1);
+      if (result) return result;
+
+      restore_backtrack_snapshot(wave, propagator, snap);
+      invalidate_progress_cache();
+    }
+    return std::nullopt;
+  };
+
+  return solve(0);
 }

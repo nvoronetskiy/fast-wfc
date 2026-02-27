@@ -2,9 +2,16 @@
 # fastwfc - core library
 # -----------------------------------------------------------------------------
 
+find_package(Immer CONFIG REQUIRED)
+# immer: for future backtracking (persistent data structures)
+
 file(GLOB_RECURSE FASTWFC_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fastwfc/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/fastwfc/*.hpp")
 
 add_library(fastwfc STATIC ${FASTWFC_SOURCES})
+
+if(Immer_FOUND)
+  target_link_libraries(fastwfc PUBLIC immer)
+endif()
 
 source_group(TREE ${CMAKE_SOURCE_DIR} PREFIX "" FILES ${FASTWFC_SOURCES})
 

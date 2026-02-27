@@ -73,3 +73,14 @@ void GraphPropagator::propagate(Wave &wave) noexcept {
     }
   }
 }
+
+void GraphPropagator::copy_compatible_to(std::vector<std::uint16_t> &out) const noexcept {
+  out = compatible;
+}
+
+void GraphPropagator::restore_compatible_from(const std::vector<std::uint16_t> &src) noexcept {
+  if (src.size() == compatible.size()) {
+    compatible = src;
+  }
+  propagating.clear();
+}

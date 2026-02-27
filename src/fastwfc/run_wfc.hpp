@@ -36,6 +36,8 @@ struct WFCRunOptions {
   size_t max_restarts = 0;
   /** Max observe+propagate iterations per attempt; 0 = unlimited. */
   size_t max_iterations = 0;
+  /** Max backtrack depth; 0 = use standard run (no backtracking). >0 = use immer backtracking. */
+  size_t max_backtrack_depth = 0;
   /** Fixed (vertex, pattern) constraints applied before main loop. */
   std::vector<InitialConstraint> initial_constraints;
 };
@@ -133,7 +135,12 @@ inline WFCRunResult run_wfc_impl(
     if (attempt > 0) {
       wfc.reset(seed + static_cast<unsigned>(attempt), &opts.initial_constraints);
     }
-    auto raw = wfc.run(opts.max_iterations);
+    std::optional<std::vector<unsigned>> raw;
+    if (opts.max_backtrack_depth > 0) {
+      raw = wfc.run_backtrack(opts.max_backtrack_depth);
+    } else {
+      raw = wfc.run(opts.max_iterations);
+    }
     if (raw && static_cast<int>(raw->size()) == g.num_vertices) {
       out.result = WFCResult(std::move(*raw));
       return out;

@@ -44,6 +44,11 @@ public:
 
   void add_to_propagator(VertexId vertex, PatternId pattern) noexcept;
   void propagate(Wave &wave) noexcept;
+
+  /** For backtracking: copy compatible array (size = V*P*D). */
+  void copy_compatible_to(std::vector<std::uint16_t> &out) const noexcept;
+  /** For backtracking: restore compatible from snapshot. */
+  void restore_compatible_from(const std::vector<std::uint16_t> &src) noexcept;
 };
 
 /** Check propagator is compatible with graph (pattern count, edge slots > max_edge_direction). */

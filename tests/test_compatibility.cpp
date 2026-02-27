@@ -363,6 +363,78 @@ TEST_CASE("Graph::invalidate_cache", "[core]") {
   REQUIRE(g.max_degree() == 4);
 }
 
+// -----------------------------------------------------------------------------
+// Backtracking tests (immer + run_wfc_backtrack)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("run_wfc with backtracking - chess 2x2", "[backtrack]") {
+  auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(2, 2, true);
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 1000;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+TEST_CASE("run_wfc with backtracking - chess 4x4", "[backtrack]") {
+  auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(4, 4, true);
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 2000;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 123u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+TEST_CASE("run_wfc backtracking - deterministic with same seed", "[backtrack]") {
+  auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(3, 3, true);
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 500;
+
+  auto r1 = run_wfc(g, {1.0, 1.0}, prop, 7u, {}, opts);
+  auto r2 = run_wfc(g, {1.0, 1.0}, prop, 7u, {}, opts);
+
+  REQUIRE(r1.has_value());
+  REQUIRE(r2.has_value());
+  REQUIRE(r1->pattern_ids() == r2->pattern_ids());
+}
+
+TEST_CASE("run_wfc backtracking - max_backtrack_depth limits search", "[backtrack]") {
+  auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(2, 2, true);
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 1;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+TEST_CASE("run_wfc backtracking - path graph", "[backtrack]") {
+  Graph g = make_path_graph();
+  PropagatorState prop = make_propagator_nd(2, 2, [](unsigned p, int) {
+    return std::vector<unsigned>{static_cast<unsigned>(1 - p)};
+  });
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 100;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE(out->size() == 3);
+}
+
+TEST_CASE("RectangularConfig with backtrack - via with_run_options", "[backtrack]") {
+  auto prop = make_chess_propagator();
+  WFCRunOptions opts;
+  opts.max_backtrack_depth = 500;
+  auto cfg = RectangularConfig{}.propagator_state(prop).frequencies({1.0, 1.0})
+      .height(3).width(3).periodic(true).seed(99).with_run_options(opts);
+  auto result = run_wfc_rectangular(cfg);
+  REQUIRE(result.has_value());
+  Graph g = make_rectangular_lattice(3, 3, true);
+  REQUIRE(result->satisfies(g, prop));
+}
+
 TEST_CASE("Callbacks - on_collapse and on_progress", "[rect]") {
   int collapse_count = 0;
   double last_progress = 0;

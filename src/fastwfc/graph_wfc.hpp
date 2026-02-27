@@ -10,6 +10,7 @@
 #include "graph_propagator.hpp"
 #include "types.hpp"
 #include "wave.hpp"
+#include "wave_backtrack.hpp"
 
 /** Callbacks for visualization / debugging. */
 struct GraphWFCCallbacks {
@@ -76,4 +77,11 @@ public:
   /** Reset for restart with new seed. Reuses allocated memory. */
   void reset(unsigned seed,
              const std::vector<InitialConstraint> *initial = nullptr) noexcept;
+
+  /**
+   * Run with backtracking instead of restarts. Uses immer snapshots.
+   * max_backtrack_depth limits recursion; 0 = unlimited.
+   */
+  std::optional<std::vector<unsigned>> run_backtrack(
+      size_t max_backtrack_depth = 1000) noexcept;
 };

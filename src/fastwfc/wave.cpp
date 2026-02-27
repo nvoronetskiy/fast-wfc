@@ -165,3 +165,20 @@ int Wave::get_min_entropy(std::minstd_rand &gen) const noexcept {
 
   return argmin;
 }
+
+void Wave::copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,
+                   bool &is_impossible_out) const noexcept {
+  cells_out = cells_;
+  data_out = data;
+  is_impossible_out = is_impossible;
+}
+
+void Wave::restore_from(const std::vector<CellEntropyState> &cells_in,
+                        const std::vector<bool> &data_in, bool is_impossible_in) noexcept {
+  if (cells_in.size() == cells_.size() && data_in.size() == data.size()) {
+    cells_ = cells_in;
+    data = data_in;
+    is_impossible = is_impossible_in;
+    entropy_heap_.clear();
+  }
+}

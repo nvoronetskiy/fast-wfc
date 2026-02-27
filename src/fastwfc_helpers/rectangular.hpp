@@ -113,6 +113,7 @@ struct RectangularConfig {
   int width_ = 0;
   bool periodic_ = true;
   std::uint32_t seed_ = 0;
+  WFCRunOptions run_options;
 
   RectangularConfig &propagator_state(GraphPropagator::PropagatorState p) {
     propagator = std::move(p);
@@ -138,6 +139,10 @@ struct RectangularConfig {
     seed_ = s;
     return *this;
   }
+  RectangularConfig &with_run_options(WFCRunOptions opts) {
+    run_options = std::move(opts);
+    return *this;
+  }
 
   bool valid() const noexcept {
     if (propagator.empty() || pattern_frequencies.empty()) return false;
@@ -157,7 +162,7 @@ run_wfc_rectangular(const RectangularConfig &cfg,
   Graph g = make_rectangular_lattice(cfg.height_, cfg.width_, cfg.periodic_);
   return run_wfc_rectangular(g, cfg.height_, cfg.width_,
                              cfg.pattern_frequencies, cfg.propagator, cfg.seed_,
-                             std::move(callbacks));
+                             std::move(callbacks), cfg.run_options);
 }
 
 } // namespace fastwfc_helpers

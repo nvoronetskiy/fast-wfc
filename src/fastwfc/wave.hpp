@@ -60,8 +60,25 @@ public:
     return data[idx(static_cast<unsigned>(cell.value), static_cast<unsigned>(pattern.value))];
   }
 
+  /** True if any cell has no allowed patterns. */
+  bool has_contradiction() const noexcept { return is_impossible; }
+
+  /** True if every cell has exactly one allowed pattern. */
+  bool all_decided() const noexcept {
+    for (unsigned i = 0; i < size; ++i)
+      if (!is_decided(VertexId(static_cast<int>(i)))) return false;
+    return true;
+  }
+
   void set(VertexId cell, PatternId pattern, bool value) noexcept;
 
   /** Lowest-entropy undecided cell, or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
   int get_min_entropy(std::minstd_rand &gen) const noexcept;
+
+  /** For backtracking: copy cells, data, is_impossible to provided vectors. */
+  void copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,
+               bool &is_impossible_out) const noexcept;
+  /** For backtracking: restore from snapshot data. */
+  void restore_from(const std::vector<CellEntropyState> &cells_in,
+                    const std::vector<bool> &data_in, bool is_impossible_in) noexcept;
 };
