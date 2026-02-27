@@ -36,9 +36,7 @@ run_wfc_rectangular(const WFCConfigBuilder &cfg,
                     GraphWFCCallbacks callbacks = {}) noexcept {
   if (!cfg.valid()) return std::nullopt;
   Graph g = make_rectangular_lattice(cfg.height(), cfg.width(), cfg.periodic());
-  int md = g.max_degree();
-  for (const auto &p : cfg.propagator)
-    if (static_cast<int>(p.size()) < md) return std::nullopt;
+  if (!propagator_matches_graph(g, cfg.propagator)) return std::nullopt;
   return run_wfc_rectangular(g, cfg.height(), cfg.width(), cfg.pattern_frequencies,
                              cfg.propagator, cfg.seed(), std::move(callbacks));
 }

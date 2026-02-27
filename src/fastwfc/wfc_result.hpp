@@ -76,10 +76,7 @@ inline bool WFCResult::satisfies(const Graph &graph,
                                  const GraphPropagator::PropagatorState &propagator) const
     noexcept {
   if (static_cast<int>(data_.size()) != graph.num_vertices) return false;
-  if (propagator.size() == 0) return false;
-  int md = graph.max_degree();
-  for (const auto &p : propagator)
-    if (static_cast<int>(p.size()) < md) return false;
+  if (!propagator_matches_graph(graph, propagator)) return false;
 
   for (int v = 0; v < graph.num_vertices; ++v) {
     unsigned pat = data_[static_cast<size_t>(v)];

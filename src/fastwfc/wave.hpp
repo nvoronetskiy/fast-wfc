@@ -52,6 +52,11 @@ public:
   Wave(unsigned height, unsigned width,
        const std::vector<double> &patterns_frequencies) noexcept;
 
+  /** Return true if cell has exactly one pattern (collapsed). */
+  bool is_decided(unsigned index) const noexcept {
+    return memoisation.nb_patterns[index] == 1;
+  }
+
   /** Return true if pattern can be placed in cell index. */
   bool get(unsigned index, unsigned pattern) const noexcept {
     return data[idx(index, pattern)];

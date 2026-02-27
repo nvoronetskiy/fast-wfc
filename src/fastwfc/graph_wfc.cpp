@@ -15,13 +15,8 @@ double GraphWFC::progress_fraction() const noexcept {
   int total = graph.num_vertices;
   if (total <= 0) return 1.0;
   int collapsed = 0;
-  for (int i = 0; i < total; ++i) {
-    int count = 0;
-    for (size_t k = 0; k < nb_patterns; ++k) {
-      if (wave.get(static_cast<unsigned>(i), static_cast<unsigned>(k))) ++count;
-    }
-    if (count == 1) ++collapsed;
-  }
+  for (int i = 0; i < total; ++i)
+    if (wave.is_decided(static_cast<unsigned>(i))) ++collapsed;
   return static_cast<double>(collapsed) / total;
 }
 

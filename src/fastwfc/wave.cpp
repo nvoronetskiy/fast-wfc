@@ -86,15 +86,7 @@ int Wave::get_min_entropy(std::minstd_rand &gen) const noexcept {
   int argmin = -1;
 
   for (unsigned i = 0; i < size; i++) {
-
-    // If the cell is decided, we do not compute the entropy (which is equal
-    // to 0).
-    double nb_patterns_local = memoisation.nb_patterns[i];
-    if (nb_patterns_local == 1) {
-      continue;
-    }
-
-    // Otherwise, we take the memoised entropy.
+    if (is_decided(i)) continue;
     double entropy = memoisation.entropy[i];
 
     // We first check if the entropy is less than the minimum.

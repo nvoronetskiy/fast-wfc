@@ -7,6 +7,16 @@
 
 class Wave;
 
+/** Check propagator is compatible with graph (pattern count, edge slots >= max_degree). */
+inline bool propagator_matches_graph(const Graph &g,
+    const std::vector<std::vector<std::vector<unsigned>>> &prop) noexcept {
+  if (prop.empty()) return false;
+  int md = g.max_degree();
+  for (const auto &p : prop)
+    if (static_cast<int>(p.size()) < md) return false;
+  return true;
+}
+
 /**
  * Propagator for graph-based WFC.
  * propagator[pattern][edge_index] = allowed neighbor pattern IDs.

@@ -35,44 +35,6 @@ PropagatorState make_propagator_nd(unsigned num_patterns, int max_degree,
 // Helpers
 // -----------------------------------------------------------------------------
 
-/** Check rectangular output satisfies all adjacency constraints. */
-bool output_satisfies_propagator(const WFCResult &output,
-                                 const PropagatorState &propagator,
-                                 bool periodic) {
-  if (!output.is_rectangular()) return false;
-  const int h = output.height();
-  const int w = output.width();
-  const int dx[] = {0, -1, 1, 0};
-  const int dy[] = {-1, 0, 0, 1};
-
-  for (int y = 0; y < h; y++) {
-    for (int x = 0; x < w; x++) {
-      unsigned p1 = output.at(y, x);
-      for (int d = 0; d < 4; d++) {
-        int y2 = y + dy[d];
-        int x2 = x + dx[d];
-        if (periodic) {
-          y2 = (y2 + h) % h;
-          x2 = (x2 + w) % w;
-        } else {
-          if (y2 < 0 || y2 >= h || x2 < 0 || x2 >= w) continue;
-        }
-        unsigned p2 = output.at(y2, x2);
-        const auto &allowed = propagator[p1][d];
-        bool found = false;
-        for (unsigned a : allowed) {
-          if (a == p2) {
-            found = true;
-            break;
-          }
-        }
-        if (!found) return false;
-      }
-    }
-  }
-  return true;
-}
-
 /** Build uniform frequencies for n patterns. */
 std::vector<double> uniform_frequencies(unsigned n) {
   return std::vector<double>(n, 1.0);
@@ -91,7 +53,8 @@ TEST_CASE("WFC - chess 2x2 periodic valid output", "[compatibility]") {
   REQUIRE(result.has_value());
   REQUIRE(result->height() == 2);
   REQUIRE(result->width() == 2);
-  REQUIRE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(2, 2, true);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - chess 4x4 periodic valid output", "[compatibility]") {
@@ -101,7 +64,8 @@ TEST_CASE("WFC - chess 4x4 periodic valid output", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(4, 4, true);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - empty propagator output fails validation", "[compatibility]") {
@@ -111,7 +75,8 @@ TEST_CASE("WFC - empty propagator output fails validation", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE_FALSE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(2, 2, true);
+  REQUIRE_FALSE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - chain propagator valid output", "[compatibility]") {
@@ -121,7 +86,8 @@ TEST_CASE("WFC - chain propagator valid output", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(2, 2, true);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - single pattern produces all zeros", "[compatibility]") {
@@ -134,7 +100,8 @@ TEST_CASE("WFC - single pattern produces all zeros", "[compatibility]") {
   REQUIRE(result->height() == 3);
   REQUIRE(result->width() == 4);
   for (unsigned v : result->pattern_ids()) REQUIRE(v == 0);
-  REQUIRE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(3, 4, true);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - fully connected propagator valid output", "[compatibility]") {
@@ -144,7 +111,8 @@ TEST_CASE("WFC - fully connected propagator valid output", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, prop, true));
+  Graph g = make_rectangular_lattice(5, 5, true);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - deterministic with same seed", "[compatibility]") {
@@ -162,6 +130,7 @@ TEST_CASE("WFC - deterministic with same seed", "[compatibility]") {
 TEST_CASE("WFC - different seeds give potentially different output", "[compatibility]") {
   auto prop = make_chess_propagator();
   auto freq = uniform_frequencies(2);
+  Graph g = make_rectangular_lattice(4, 4, true);
 
   auto r1 = run_wfc_rectangular(WFCConfigBuilder{}.propagator_state(prop).frequencies(freq)
       .height(4).width(4).periodic(true).seed(1));
@@ -170,10 +139,9 @@ TEST_CASE("WFC - different seeds give potentially different output", "[compatibi
 
   REQUIRE(r1.has_value());
   REQUIRE(r2.has_value());
-  REQUIRE(output_satisfies_propagator(*r1, prop, true));
-  REQUIRE(output_satisfies_propagator(*r2, prop, true));
+  REQUIRE(r1->satisfies(g, prop));
+  REQUIRE(r2->satisfies(g, prop));
   // Chess 4x4 has only 2 valid solutions up to symmetry; different seeds may still match
-  // So we just check both are valid, not that they differ
 }
 
 TEST_CASE("WFC - non-periodic boundary handling", "[compatibility]") {
@@ -183,7 +151,8 @@ TEST_CASE("WFC - non-periodic boundary handling", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, prop, false));
+  Graph g = make_rectangular_lattice(2, 2, false);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - non-periodic 3x3 valid", "[compatibility]") {
@@ -193,7 +162,8 @@ TEST_CASE("WFC - non-periodic 3x3 valid", "[compatibility]") {
   auto result = run_wfc_rectangular(cfg);
 
   REQUIRE(result.has_value());
-  REQUIRE(output_satisfies_propagator(*result, prop, false));
+  Graph g = make_rectangular_lattice(3, 3, false);
+  REQUIRE(result->satisfies(g, prop));
 }
 
 TEST_CASE("WFC - invalid config returns nullopt", "[compatibility]") {
@@ -266,12 +236,13 @@ TEST_CASE("WFCConfigBuilder - fluent API", "[compatibility]") {
 
 TEST_CASE("Property-based: run() output satisfies propagator", "[compatibility]") {
   auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(4, 4, true);
   for (int seed = 0; seed < 5; ++seed) {
     auto cfg = WFCConfigBuilder{}.propagator_state(prop).frequencies({1.0, 1.0})
         .height(4).width(4).periodic(true).seed(seed);
     auto result = run_wfc_rectangular(cfg);
     REQUIRE(result.has_value());
-    REQUIRE(output_satisfies_propagator(*result, prop, true));
+    REQUIRE(result->satisfies(g, prop));
   }
 }
 
