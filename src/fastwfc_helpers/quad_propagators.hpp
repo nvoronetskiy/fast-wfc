@@ -1,17 +1,15 @@
 #pragma once
 
-#include "graph_propagator.hpp"
-#include "propagator_builder.hpp"
-#include "types.hpp"
-#include <functional>
+#include "fastwfc/graph_propagator.hpp"
+#include "fastwfc/propagator_builder.hpp"
+#include "fastwfc/types.hpp"
 #include <vector>
 
-/**
- * Factory helpers for common propagators.
- * Public API; usable outside tests.
- */
+namespace fastwfc_helpers {
 
-/** Chess: 2 patterns, each only next to the other. Quad lattice: 4 edges. */
+/** Quad lattice: 4 edges. Up(0), Left(1), Right(2), Down(3). */
+
+/** Chess: 2 patterns, each only next to the other. */
 inline GraphPropagator::PropagatorState make_chess_propagator() {
   return PropagatorBuilder(2, 4)
       .add_symmetric(PatternId(0), PatternId(1), EdgeIndex(0), EdgeIndex(3))
@@ -21,7 +19,7 @@ inline GraphPropagator::PropagatorState make_chess_propagator() {
       .build();
 }
 
-/** Chain: A-B-C, no A-C. For quad lattice. */
+/** Chain: A-B-C, no A-C. */
 inline GraphPropagator::PropagatorState make_chain_propagator() {
   PropagatorBuilder b(3, 4);
   for (int d = 0; d < 4; ++d) {
@@ -59,3 +57,5 @@ inline GraphPropagator::PropagatorState make_fully_connected_propagator(unsigned
 inline GraphPropagator::PropagatorState make_empty_propagator() {
   return PropagatorBuilder(2, 4).build();
 }
+
+} // namespace fastwfc_helpers

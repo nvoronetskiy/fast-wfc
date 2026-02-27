@@ -29,29 +29,24 @@ double get_min_abs_half(const std::vector<double> &v) noexcept {
 
 } // namespace
 
-Wave::Wave(unsigned height, unsigned width,
-     const std::vector<double> &patterns_frequencies) noexcept
+Wave::Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencies) noexcept
   : patterns_frequencies(patterns_frequencies),
     plogp_patterns_frequencies(get_plogp(patterns_frequencies)),
     min_abs_half_plogp(get_min_abs_half(plogp_patterns_frequencies)),
     is_impossible(false), nb_patterns(patterns_frequencies.size()),
-    data((width * height) * patterns_frequencies.size(), 1), width(width), height(height),
-    size(height * width) {
-  // Initialize the memoisation of entropy.
-  double base_entropy = 0;
-  double base_s = 0;
+    data(num_vertices * patterns_frequencies.size(), 1), size(num_vertices) {
+  double base_entropy = 0, base_s = 0;
   for (unsigned i = 0; i < nb_patterns; i++) {
     base_entropy += plogp_patterns_frequencies[i];
     base_s += patterns_frequencies[i];
   }
   double log_base_s = log(base_s);
   double entropy_base = log_base_s - base_entropy / base_s;
-  memoisation.plogp_sum = std::vector<double>(width * height, base_entropy);
-  memoisation.sum = std::vector<double>(width * height, base_s);
-  memoisation.log_sum = std::vector<double>(width * height, log_base_s);
-  memoisation.nb_patterns =
-    std::vector<unsigned>(width * height, static_cast<unsigned>(nb_patterns));
-  memoisation.entropy = std::vector<double>(width * height, entropy_base);
+  memoisation.plogp_sum = std::vector<double>(num_vertices, base_entropy);
+  memoisation.sum = std::vector<double>(num_vertices, base_s);
+  memoisation.log_sum = std::vector<double>(num_vertices, log_base_s);
+  memoisation.nb_patterns = std::vector<unsigned>(num_vertices, static_cast<unsigned>(nb_patterns));
+  memoisation.entropy = std::vector<double>(num_vertices, entropy_base);
 }
 
 

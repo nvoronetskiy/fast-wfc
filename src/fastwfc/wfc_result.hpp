@@ -12,9 +12,6 @@
  */
 class WFCResult {
   std::vector<unsigned> data_;
-  int height_ = 0;
-  int width_ = 0;
-  const Graph *graph_ = nullptr;
 
 public:
   WFCResult() = default;
@@ -23,21 +20,7 @@ public:
   WFCResult(WFCResult &&) = default;
   WFCResult &operator=(WFCResult &&) = default;
 
-  /** Construct from 1D data. If graph provided, validates data.size() == graph.num_vertices. */
-  WFCResult(std::vector<unsigned> data, const Graph *graph = nullptr)
-      : data_(std::move(data)), graph_(graph) {
-    if (graph_ && static_cast<int>(data_.size()) != graph_->num_vertices)
-      data_.clear();
-  }
-
-  /** Construct rectangular result with shape. */
-  WFCResult(std::vector<unsigned> data, int height, int width, const Graph *graph = nullptr)
-      : data_(std::move(data)), height_(height), width_(width), graph_(graph) {
-    if (graph_ && static_cast<int>(data_.size()) != graph_->num_vertices)
-      data_.clear();
-    if (height_ > 0 && width_ > 0 && static_cast<int>(data_.size()) != height_ * width_)
-      data_.clear();
-  }
+  explicit WFCResult(std::vector<unsigned> data) : data_(std::move(data)) {}
 
   bool empty() const noexcept { return data_.empty(); }
   size_t size() const noexcept { return data_.size(); }
@@ -47,25 +30,11 @@ public:
   }
   unsigned operator[](size_t i) const noexcept { return data_[i]; }
 
-  /** Rectangular access. Only valid if height/width were set. */
-  unsigned at(int y, int x) const noexcept {
-    return data_[static_cast<size_t>(y * width_ + x)];
-  }
-
   const std::vector<unsigned> &pattern_ids() const noexcept { return data_; }
-  int height() const noexcept { return height_; }
-  int width() const noexcept { return width_; }
-  bool is_rectangular() const noexcept { return height_ > 0 && width_ > 0; }
 
-  /** Check that result satisfies the propagator. Requires graph. */
+  /** Check that result satisfies the propagator. */
   bool satisfies(const Graph &graph,
                  const GraphPropagator::PropagatorState &propagator) const noexcept;
-
-  /** Check using stored graph reference if available. */
-  bool satisfies(const GraphPropagator::PropagatorState &propagator) const noexcept {
-    if (!graph_) return false;
-    return satisfies(*graph_, propagator);
-  }
 
   auto begin() const noexcept { return data_.begin(); }
   auto end() const noexcept { return data_.end(); }

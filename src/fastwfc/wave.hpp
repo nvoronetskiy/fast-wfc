@@ -4,22 +4,20 @@
 #include <vector>
 
 /**
- * Struct containing the values needed to compute the entropy of all the cells.
- * This struct is updated every time the wave is changed.
- * p'(pattern) is equal to patterns_frequencies[pattern] if wave.get(cell,
- * pattern) is set to true, otherwise 0.
+ * Memoisation for entropy: p'(pattern) is patterns_frequencies[pattern] if
+ * wave.get(cell, pattern) is true, else 0.
  */
 struct EntropyMemoisation {
-  std::vector<double> plogp_sum; // The sum of p'(pattern) * log(p'(pattern)).
-  std::vector<double> sum;       // The sum of p'(pattern).
-  std::vector<double> log_sum;   // The log of sum.
-  std::vector<unsigned> nb_patterns; // The number of patterns present
-  std::vector<double> entropy;       // The entropy of the cell.
+  std::vector<double> plogp_sum;
+  std::vector<double> sum;
+  std::vector<double> log_sum;
+  std::vector<unsigned> nb_patterns;
+  std::vector<double> entropy;
 };
 
 /**
- * Contains the pattern possibilities in every cell.
- * Also contains information about cell entropy.
+ * Wave state: pattern possibilities per vertex (cell).
+ * Vertex-indexed; topology-agnostic.
  */
 class Wave {
 private:
@@ -29,62 +27,27 @@ private:
   EntropyMemoisation memoisation;
   bool is_impossible;
   const size_t nb_patterns;
-
-  /** Wave: data[cell * nb_patterns + pattern], 1 = allowed */
-  std::vector<uint8_t> data;
+  std::vector<uint8_t> data;  // data[cell * nb_patterns + pattern], 1 = allowed
 
   size_t idx(unsigned cell, unsigned pattern) const noexcept {
     return static_cast<size_t>(cell) * nb_patterns + pattern;
   }
 
 public:
-  /**
-   * The size of the wave.
-   */
-  const unsigned width;
-  const unsigned height;
-  const unsigned size;
+  const unsigned size;  // num vertices (cells)
 
-  /**
-   * Initialize the wave with every cell being able to have every pattern.
-   */
-  Wave(unsigned height, unsigned width,
-       const std::vector<double> &patterns_frequencies) noexcept;
+  Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencies) noexcept;
 
-  /** Return true if cell has exactly one pattern (collapsed). */
   bool is_decided(unsigned index) const noexcept {
     return memoisation.nb_patterns[index] == 1;
   }
 
-  /** Return true if pattern can be placed in cell index. */
   bool get(unsigned index, unsigned pattern) const noexcept {
     return data[idx(index, pattern)];
   }
 
-  /**
-   * Return true if pattern can be placed in cell (i,j)
-   */
-  bool get(unsigned i, unsigned j, unsigned pattern) const noexcept {
-    return get(i * width + j, pattern);
-  }
-
-  /**
-   * Set the value of pattern in cell index.
-   */
   void set(unsigned index, unsigned pattern, bool value) noexcept;
 
-  /**
-   * Set the value of pattern in cell (i,j).
-   */
-  void set(unsigned i, unsigned j, unsigned pattern, bool value) noexcept {
-    set(i * width + j, pattern, value);
-  }
-
-  /**
-   * Return the index of the cell with lowest entropy different of 0.
-   * If there is a contradiction in the wave, return -2.
-   * If every cell is decided, return -1.
-   */
+  /** Lowest-entropy undecided cell, or -1 if all decided, -2 if contradiction. */
   int get_min_entropy(std::minstd_rand &gen) const noexcept;
-
 };

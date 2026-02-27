@@ -13,13 +13,14 @@ add_executable(wfc_tests ${WFC_TESTS_CPP})
 source_group(TREE ${CMAKE_SOURCE_DIR} PREFIX "" FILES ${WFC_TESTS_CPP})
 
 target_link_libraries(wfc_tests PRIVATE
-  fastwfc
+  fastwfc_helpers
   Catch2::Catch2WithMain
 )
 
 target_include_directories(wfc_tests PRIVATE
   ${CMAKE_SOURCE_DIR}/src
   ${CMAKE_SOURCE_DIR}/src/fastwfc
+  ${CMAKE_SOURCE_DIR}/src/fastwfc_helpers
 )
 
 include(CTest)

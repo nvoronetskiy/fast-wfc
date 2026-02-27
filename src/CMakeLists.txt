@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# fastwfc - static library (all .hpp + .cpp in src/fastwfc/)
+# fastwfc - core library
 # -----------------------------------------------------------------------------
 
 file(GLOB_RECURSE FASTWFC_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fastwfc/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/fastwfc/*.hpp")
@@ -17,8 +17,19 @@ target_include_directories(fastwfc
 
 set_target_properties(fastwfc PROPERTIES OUTPUT_NAME fastwfc)
 
-# Install
 install(TARGETS fastwfc EXPORT FastWFCConfig
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
 install(DIRECTORY fastwfc/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/fastwfc FILES_MATCHING PATTERN "*.hpp")
+
+# -----------------------------------------------------------------------------
+# fastwfc_helpers - rectangular lattice, quad propagators (header-only)
+# -----------------------------------------------------------------------------
+
+add_library(fastwfc_helpers INTERFACE)
+
+target_include_directories(fastwfc_helpers INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+target_link_libraries(fastwfc_helpers INTERFACE fastwfc)

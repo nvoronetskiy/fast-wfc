@@ -37,7 +37,7 @@ GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    GraphPropagator::PropagatorState prop_state, int seed,
                    GraphWFCCallbacks cbs) noexcept
     : gen(seed), patterns_frequencies(normalize(pattern_freq)), graph(g),
-      wave(static_cast<unsigned>(g.num_vertices), 1, patterns_frequencies),
+      wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
       nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
       callbacks(std::move(cbs)) {}
 
