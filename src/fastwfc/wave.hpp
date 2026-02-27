@@ -1,19 +1,22 @@
 #pragma once
 
+#include <cassert>
 #include <random>
 #include <vector>
 
-/**
- * Memoisation for entropy: p'(pattern) is patterns_frequencies[pattern] if
- * wave.get(cell, pattern) is true, else 0.
- */
-struct EntropyMemoisation {
-  std::vector<double> plogp_sum;
-  std::vector<double> sum;
-  std::vector<double> log_sum;
-  std::vector<unsigned> nb_patterns;
-  std::vector<double> entropy;
+/** Per-cell entropy memo: plogp_sum, sum, log_sum, nb_patterns, entropy (AoS). */
+struct CellEntropyState {
+  double plogp_sum;
+  double sum;
+  double log_sum;
+  unsigned nb_patterns;
+  double entropy;
 };
+
+/** Sentinel: all cells decided. */
+constexpr int WAVE_ALL_DECIDED = -1;
+/** Sentinel: contradiction detected. */
+constexpr int WAVE_CONTRADICTION = -2;
 
 /**
  * Wave state: pattern possibilities per vertex (cell).
@@ -24,22 +27,23 @@ private:
   const std::vector<double> patterns_frequencies;
   const std::vector<double> plogp_patterns_frequencies;
   const double min_abs_half_plogp;
-  EntropyMemoisation memoisation;
+  std::vector<CellEntropyState> cells_;
   bool is_impossible;
   const size_t nb_patterns;
   std::vector<bool> data;  // data[cell * nb_patterns + pattern], true = allowed
 
   size_t idx(unsigned cell, unsigned pattern) const noexcept {
+    assert(nb_patterns > 0);
     return static_cast<size_t>(cell) * nb_patterns + pattern;
   }
 
 public:
   const unsigned size;  // num vertices (cells)
 
-  Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencies) noexcept;
+  Wave(unsigned num_vertices, const std::vector<double> &patterns_frequencies);
 
   bool is_decided(unsigned index) const noexcept {
-    return memoisation.nb_patterns[index] == 1;
+    return cells_[index].nb_patterns == 1;
   }
 
   bool get(unsigned index, unsigned pattern) const noexcept {
@@ -48,6 +52,6 @@ public:
 
   void set(unsigned index, unsigned pattern, bool value) noexcept;
 
-  /** Lowest-entropy undecided cell, or -1 if all decided, -2 if contradiction. */
+  /** Lowest-entropy undecided cell, or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
   int get_min_entropy(std::minstd_rand &gen) const noexcept;
 };

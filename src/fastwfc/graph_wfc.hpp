@@ -3,6 +3,7 @@
 #include <functional>
 #include <optional>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "graph.hpp"
@@ -15,6 +16,18 @@ struct GraphWFCCallbacks {
   std::function<void(int vertex, unsigned pattern)> on_collapse;
   /** Called with progress in [0,1] (fraction of collapsed cells). */
   std::function<void(double)> on_progress;
+  /** Called when a contradiction is detected (before returning failure). */
+  std::function<void()> on_contradiction;
+};
+
+/** (vertex, pattern) for initial constraints. */
+struct InitialConstraint {
+  int vertex = 0;
+  unsigned pattern = 0;
+  constexpr InitialConstraint() = default;
+  constexpr InitialConstraint(int v, unsigned p) noexcept : vertex(v), pattern(p) {}
+  constexpr InitialConstraint(std::pair<int, unsigned> p) noexcept
+      : vertex(p.first), pattern(p.second) {}
 };
 
 /**
@@ -30,14 +43,23 @@ private:
   size_t nb_patterns;
   GraphPropagator propagator;
   GraphWFCCallbacks callbacks;
+  mutable int cached_collapsed_ = -1;
 
   std::vector<unsigned> wave_to_output_1d() const noexcept;
   double progress_fraction() const noexcept;
+  void invalidate_progress_cache() const noexcept { cached_collapsed_ = -1; }
+  void apply_initial_constraints(
+      const std::vector<InitialConstraint> &initial) noexcept;
 
 public:
-  GraphWFC(const Graph &g, const std::vector<double> &pattern_freq,
-           const GraphPropagator::PropagatorState &prop_state, int seed,
+  GraphWFC(const Graph &g, std::vector<double> pattern_freq,
+           GraphPropagator::PropagatorState prop_state, unsigned seed,
            GraphWFCCallbacks cbs = {}) noexcept;
+
+  GraphWFC(const Graph &g, std::vector<double> pattern_freq,
+           GraphPropagator::PropagatorState prop_state, unsigned seed,
+           GraphWFCCallbacks cbs,
+           const std::vector<InitialConstraint> &initial) noexcept;
 
   enum ObserveStatus { success, failure, to_continue };
   ObserveStatus observe() noexcept;
@@ -46,6 +68,6 @@ public:
   /** Progress: fraction of vertices that are collapsed (0..1). */
   double progress() const noexcept { return progress_fraction(); }
 
-  /** Run until done. Returns pattern IDs per vertex, or nullopt on failure. */
-  std::optional<std::vector<unsigned>> run() noexcept;
+  /** Run until done. max_iterations=0 means unlimited. */
+  std::optional<std::vector<unsigned>> run(size_t max_iterations = 0) noexcept;
 };

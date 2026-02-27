@@ -1,7 +1,12 @@
 #pragma once
 
 #include "types.hpp"
+#include <cassert>
+#include <stdexcept>
 #include <vector>
+
+/** Cache sentinel: not yet computed. */
+constexpr int GRAPH_CACHE_NOT_COMPUTED = -2;
 
 /**
  * Graph with flat storage (CSR-style) for cache-efficient neighbor iteration.
@@ -24,6 +29,9 @@ struct Graph {
   std::vector<int> edge_neighbor_direction;
   std::vector<int> vertex_offset;
 
+  mutable int cached_max_degree_ = GRAPH_CACHE_NOT_COMPUTED;
+  mutable int cached_max_edge_direction_ = GRAPH_CACHE_NOT_COMPUTED;
+
   Graph() = default;
   Graph(const Graph &) = default;
   Graph &operator=(const Graph &) = default;
@@ -31,24 +39,35 @@ struct Graph {
   Graph &operator=(Graph &&) = default;
 
   int degree(int v) const noexcept {
-    return vertex_offset[v + 1] - vertex_offset[v];
+    assert(v >= 0 && v < num_vertices);
+    return vertex_offset[static_cast<size_t>(v) + 1] - vertex_offset[static_cast<size_t>(v)];
   }
 
   int max_degree() const noexcept {
+    if (cached_max_degree_ >= -1) return cached_max_degree_;
     int m = 0;
     for (int v = 0; v < num_vertices; ++v) {
       int d = degree(v);
       if (d > m) m = d;
     }
+    cached_max_degree_ = m;
     return m;
   }
 
   /** Max direction index used in edge_direction (propagator needs this many slots). */
   int max_edge_direction() const noexcept {
+    if (cached_max_edge_direction_ >= -1) return cached_max_edge_direction_;
     int m = -1;
     for (int d : edge_direction)
       if (d > m) m = d;
+    cached_max_edge_direction_ = m;
     return m;
+  }
+
+  /** Invalidate cached values after modifying graph fields. Do not modify Graph during WFC run. */
+  void invalidate_cache() const noexcept {
+    cached_max_degree_ = GRAPH_CACHE_NOT_COMPUTED;
+    cached_max_edge_direction_ = GRAPH_CACHE_NOT_COMPUTED;
   }
 };
 
@@ -110,7 +129,8 @@ public:
 
     std::vector<std::vector<int>> out_edges(num_vertices_);
     for (const auto &e : edges_) {
-      if (e.from < 0 || e.from >= num_vertices_ || e.to < 0 || e.to >= num_vertices_) continue;
+      if (e.from < 0 || e.from >= num_vertices_ || e.to < 0 || e.to >= num_vertices_)
+        throw std::invalid_argument("GraphBuilder::build: edge has invalid vertex index");
       int idx = static_cast<int>(g.edge_target.size());
       g.edge_target.push_back(e.to);
       g.edge_direction.push_back(e.dir_from);
@@ -145,21 +165,30 @@ public:
     for (size_t i = 0; i < perm.size(); ++i)
       inv_perm[static_cast<size_t>(perm[i])] = static_cast<int>(i);
 
-    Graph g2;
-    g2.num_vertices = num_vertices_;
-    g2.vertex_offset = g.vertex_offset;
-    g2.edge_target.resize(perm.size());
-    g2.edge_reverse.resize(perm.size());
-    g2.edge_direction.resize(perm.size());
-    g2.edge_neighbor_direction.resize(perm.size());
-    for (size_t i = 0; i < perm.size(); ++i) {
-      int loc = perm[i];
-      g2.edge_target[i] = g.edge_target[static_cast<size_t>(loc)];
-      g2.edge_direction[i] = g.edge_direction[static_cast<size_t>(loc)];
-      g2.edge_neighbor_direction[i] = g.edge_neighbor_direction[static_cast<size_t>(loc)];
-      int r = g.edge_reverse[static_cast<size_t>(loc)];
-      g2.edge_reverse[i] = inv_perm[static_cast<size_t>(r)];
+    {
+      std::vector<int> out(perm.size());
+      for (size_t i = 0; i < perm.size(); ++i)
+        out[i] = g.edge_target[static_cast<size_t>(perm[i])];
+      g.edge_target = std::move(out);
     }
-    return g2;
+    {
+      std::vector<int> out(perm.size());
+      for (size_t i = 0; i < perm.size(); ++i)
+        out[i] = g.edge_direction[static_cast<size_t>(perm[i])];
+      g.edge_direction = std::move(out);
+    }
+    {
+      std::vector<int> out(perm.size());
+      for (size_t i = 0; i < perm.size(); ++i)
+        out[i] = g.edge_neighbor_direction[static_cast<size_t>(perm[i])];
+      g.edge_neighbor_direction = std::move(out);
+    }
+    {
+      std::vector<int> out(perm.size());
+      for (size_t i = 0; i < perm.size(); ++i)
+        out[i] = inv_perm[static_cast<size_t>(g.edge_reverse[static_cast<size_t>(perm[i])])];
+      g.edge_reverse = std::move(out);
+    }
+    return g;
   }
 };

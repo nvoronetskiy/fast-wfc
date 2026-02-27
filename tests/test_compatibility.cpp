@@ -81,6 +81,54 @@ TEST_CASE("validate_graph_consistency - rectangular lattice", "[core]") {
   REQUIRE(validate_graph_consistency(g));
 }
 
+TEST_CASE("run_wfc - empty graph returns success", "[core]") {
+  Graph g;
+  g.num_vertices = 0;
+  g.vertex_offset = {0};
+  PropagatorState prop = make_propagator_nd(2, 2, [](unsigned p, int) {
+    return std::vector<unsigned>{static_cast<unsigned>(1 - p)};
+  });
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u);
+  REQUIRE(out.has_value());
+  REQUIRE(out->empty());
+}
+
+TEST_CASE("run_wfc - propagator_mismatch returns error", "[core]") {
+  Graph g = make_path_graph();
+  PropagatorState prop = make_propagator_nd(2, 1, [](unsigned p, int) {
+    return std::vector<unsigned>{static_cast<unsigned>(1 - p)};
+  });
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u);
+  REQUIRE_FALSE(out.has_value());
+  REQUIRE(out.get_error() == WFCRunResult::Error::propagator_mismatch);
+}
+
+TEST_CASE("run_wfc - invalid graph returns error", "[core]") {
+  Graph g;
+  g.num_vertices = -1;
+  PropagatorState prop = make_propagator_nd(2, 2, [](unsigned p, int) {
+    return std::vector<unsigned>{static_cast<unsigned>(1 - p)};
+  });
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u);
+  REQUIRE_FALSE(out.has_value());
+  REQUIRE(out.get_error() == WFCRunResult::Error::invalid_graph);
+}
+
+TEST_CASE("GraphBuilder - invalid edge throws", "[core]") {
+  GraphBuilder b;
+  b.add_vertex();
+  b.add_vertex();
+  b.add_edge(VertexId(0), VertexId(5), EdgeIndex(0), EdgeIndex(0));
+  REQUIRE_THROWS_AS(b.build(), std::invalid_argument);
+}
+
+TEST_CASE("PropagatorBuilder::try_add_rule returns bool", "[core]") {
+  PropagatorBuilder pb(2, 4);
+  REQUIRE(pb.try_add_rule(PatternId(0), EdgeIndex(0), PatternId(1)));
+  REQUIRE_FALSE(pb.try_add_rule(PatternId(0), EdgeIndex(0), PatternId(1)));
+  REQUIRE_FALSE(pb.try_add_rule(PatternId(10), EdgeIndex(0), PatternId(1)));
+}
+
 // -----------------------------------------------------------------------------
 // Rectangular helper tests
 // -----------------------------------------------------------------------------
@@ -276,6 +324,43 @@ TEST_CASE("Step mode - observe and propagate manually", "[rect]") {
   }
   auto out = run_wfc(g, {1.0, 1.0}, prop, 42);
   REQUIRE(out.has_value());
+}
+
+TEST_CASE("Initial constraints - precollapse single pattern", "[rect]") {
+  auto prop = make_single_pattern_propagator();
+  Graph g = make_rectangular_lattice(2, 2, true);
+  WFCRunOptions opts;
+  opts.initial_constraints = {InitialConstraint(0, 0)};
+  auto out = run_wfc(g, {1.0}, prop, 42u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE((*out)[0] == 0);
+}
+
+
+TEST_CASE("max_restarts - retry on contradiction", "[rect]") {
+  auto prop = make_chess_propagator();
+  Graph g = make_rectangular_lattice(2, 2, true);
+  WFCRunOptions opts;
+  opts.max_restarts = 3;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 0u, {}, opts);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+TEST_CASE("max_iterations - limits loop", "[rect]") {
+  auto prop = make_fully_connected_propagator(2);
+  Graph g = make_rectangular_lattice(4, 4, true);
+  WFCRunOptions opts;
+  opts.max_iterations = 1;
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u, {}, opts);
+  REQUIRE_FALSE(out.has_value());
+}
+
+TEST_CASE("Graph::invalidate_cache", "[core]") {
+  Graph g = make_rectangular_lattice(2, 2, true);
+  REQUIRE(g.max_degree() == 4);
+  g.invalidate_cache();
+  REQUIRE(g.max_degree() == 4);
 }
 
 TEST_CASE("Callbacks - on_collapse and on_progress", "[rect]") {

@@ -5,6 +5,7 @@ namespace {
 std::vector<double> &normalize(std::vector<double> &v) {
   double sum = 0;
   for (double w : v) sum += w;
+  if (sum <= 0) return v;
   double inv = 1.0 / sum;
   for (double &w : v) w *= inv;
   return v;
@@ -14,9 +15,11 @@ std::vector<double> &normalize(std::vector<double> &v) {
 double GraphWFC::progress_fraction() const noexcept {
   int total = graph.num_vertices;
   if (total <= 0) return 1.0;
+  if (cached_collapsed_ >= 0) return static_cast<double>(cached_collapsed_) / total;
   int collapsed = 0;
   for (int i = 0; i < total; ++i)
     if (wave.is_decided(static_cast<unsigned>(i))) ++collapsed;
+  cached_collapsed_ = collapsed;
   return static_cast<double>(collapsed) / total;
 }
 
@@ -33,18 +36,50 @@ std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
   return out;
 }
 
-GraphWFC::GraphWFC(const Graph &g, const std::vector<double> &pattern_freq,
-                   const GraphPropagator::PropagatorState &prop_state, int seed,
+GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
+                   GraphPropagator::PropagatorState prop_state, unsigned seed,
                    GraphWFCCallbacks cbs) noexcept
-    : gen(seed), patterns_frequencies(pattern_freq), graph(g),
+    : gen(seed), patterns_frequencies(std::move(pattern_freq)), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
-      nb_patterns(prop_state.size()), propagator(g, prop_state),
+      nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
       callbacks(std::move(cbs)) {
   normalize(patterns_frequencies);
 }
 
-std::optional<std::vector<unsigned>> GraphWFC::run() noexcept {
+GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
+                   GraphPropagator::PropagatorState prop_state, unsigned seed,
+                   GraphWFCCallbacks cbs,
+                   const std::vector<InitialConstraint> &initial) noexcept
+    : GraphWFC(g, std::move(pattern_freq), std::move(prop_state), seed, cbs) {
+  apply_initial_constraints(initial);
+}
+
+void GraphWFC::apply_initial_constraints(
+    const std::vector<InitialConstraint> &initial) noexcept {
+  for (const auto &c : initial) {
+    int v = c.vertex;
+    unsigned p = c.pattern;
+    if (v < 0 || v >= graph.num_vertices ||
+        static_cast<size_t>(p) >= nb_patterns)
+      continue;
+    for (size_t k = 0; k < nb_patterns; ++k) {
+      if (k != p) {
+        propagator.add_to_propagator(v, static_cast<unsigned>(k));
+        wave.set(static_cast<unsigned>(v), static_cast<unsigned>(k), false);
+      }
+    }
+  }
+  if (!initial.empty()) {
+    propagator.propagate(wave);
+    invalidate_progress_cache();
+  }
+}
+
+std::optional<std::vector<unsigned>> GraphWFC::run(size_t max_iterations) noexcept {
+  size_t iter = 0;
   while (true) {
+    if (max_iterations > 0 && iter >= max_iterations)
+      return std::nullopt;
     ObserveStatus result = observe();
     if (result == failure) return std::nullopt;
     if (result == success) {
@@ -52,13 +87,17 @@ std::optional<std::vector<unsigned>> GraphWFC::run() noexcept {
       return wave_to_output_1d();
     }
     propagator.propagate(wave);
+    ++iter;
   }
 }
 
 GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   int argmin = wave.get_min_entropy(gen);
-  if (argmin == -2) return failure;
-  if (argmin == -1) return success;
+  if (argmin == WAVE_CONTRADICTION) {
+    if (callbacks.on_contradiction) callbacks.on_contradiction();
+    return failure;
+  }
+  if (argmin == WAVE_ALL_DECIDED) return success;
 
   double s = 0;
   for (size_t k = 0; k < nb_patterns; ++k) {
@@ -86,6 +125,7 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
       wave.set(static_cast<unsigned>(argmin), static_cast<unsigned>(k), false);
     }
   }
+  invalidate_progress_cache();
   if (callbacks.on_collapse)
     callbacks.on_collapse(argmin, static_cast<unsigned>(chosen));
   if (callbacks.on_progress)

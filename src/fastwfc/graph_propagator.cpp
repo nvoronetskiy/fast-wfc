@@ -1,6 +1,11 @@
 #include "graph_propagator.hpp"
 #include "wave.hpp"
 
+#include <cassert>
+
+/** Max patterns per (pattern, direction) slot — compatible uses uint16_t. */
+constexpr size_t MAX_PATTERNS_PER_SLOT = 65535;
+
 GraphPropagator::GraphPropagator(const Graph &g,
                                  const PropagatorState &propagator) noexcept
     : graph(g), patterns_size(propagator.size()),
@@ -19,9 +24,10 @@ void GraphPropagator::init_compatible() noexcept {
       for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
         int d = graph.edge_direction[i];
         if (!in_bounds(d)) continue;
-        int cnt = static_cast<int>(
-            propagator_state[pattern][static_cast<size_t>(d)].size());
-        compatible[idx(v, pattern, d)] = cnt;
+        size_t cnt = propagator_state[pattern][static_cast<size_t>(d)].size();
+        assert(cnt <= MAX_PATTERNS_PER_SLOT &&
+               "propagator slot has >65535 patterns; GraphPropagator uses uint16_t");
+        compatible[idx(v, pattern, d)] = static_cast<std::uint16_t>(cnt);
       }
     }
   }
@@ -38,9 +44,7 @@ void GraphPropagator::add_to_propagator(int vertex, unsigned pattern) noexcept {
 
 void GraphPropagator::propagate(Wave &wave) noexcept {
   while (!propagating.empty()) {
-    int v;
-    unsigned pattern;
-    std::tie(v, pattern) = propagating.back();
+    auto [v, pattern] = propagating.back();
     propagating.pop_back();
 
     for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
@@ -51,8 +55,9 @@ void GraphPropagator::propagate(Wave &wave) noexcept {
 
       const auto &patterns = propagator_state[pattern][static_cast<size_t>(d)];
       for (unsigned q : patterns) {
-        int &val = compatible[idx(u, q, rev)];
-        val--;
+        auto &val = compatible[idx(u, q, rev)];
+        if (val == 0) continue;
+        --val;
         if (val == 0) {
           add_to_propagator(u, q);
           wave.set(static_cast<unsigned>(u), q, false);

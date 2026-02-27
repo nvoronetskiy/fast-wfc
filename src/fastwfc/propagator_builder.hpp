@@ -2,6 +2,7 @@
 
 #include "graph_propagator.hpp"
 #include "types.hpp"
+#include <unordered_set>
 #include <vector>
 
 /**
@@ -17,23 +18,34 @@ public:
   explicit PropagatorBuilder(unsigned num_patterns, int max_degree)
       : num_patterns_(num_patterns), max_degree_(max_degree) {
     state_.resize(num_patterns);
+    const size_t nslots =
+        static_cast<size_t>(num_patterns) * static_cast<size_t>(max_degree > 0 ? max_degree : 0);
+    slots_.resize(nslots);
     for (unsigned i = 0; i < num_patterns; ++i) {
       state_[i].resize(static_cast<size_t>(max_degree));
       for (auto &slot : state_[i]) slot.reserve(num_patterns);
     }
   }
 
-  /** Add rule: pattern_a can have pattern_b as neighbor in direction edge_index. */
+  /** Add rule: pattern_a can have pattern_b as neighbor in direction edge_index.
+   * Ignores invalid indices or duplicates. Use try_add_rule to check. */
   PropagatorBuilder &add_rule(PatternId pattern_a, EdgeIndex direction, PatternId pattern_b) {
+    (void)try_add_rule(pattern_a, direction, pattern_b);
+    return *this;
+  }
+
+  /** Same as add_rule but returns true if added, false if invalid or duplicate. */
+  bool try_add_rule(PatternId pattern_a, EdgeIndex direction, PatternId pattern_b) {
     unsigned pa = pattern_a.value, pb = pattern_b.value;
     int d = direction.value;
     if (pa >= num_patterns_ || pb >= num_patterns_ || d < 0 || d >= max_degree_)
-      return *this;
-    auto &v = state_[pa][static_cast<size_t>(d)];
-    for (unsigned x : v)
-      if (x == pb) return *this;
-    v.push_back(pb);
-    return *this;
+      return false;
+    auto &s = slots_[static_cast<size_t>(pa) * static_cast<size_t>(max_degree_) +
+                    static_cast<size_t>(d)];
+    if (s.count(pb)) return false;
+    s.insert(pb);
+    state_[pa][static_cast<size_t>(d)].push_back(pb);
+    return true;
   }
 
   /**
@@ -49,4 +61,7 @@ public:
 
   /** Build the propagator state. */
   GraphPropagator::PropagatorState build() { return std::move(state_); }
+
+private:
+  std::vector<std::unordered_set<unsigned>> slots_;
 };

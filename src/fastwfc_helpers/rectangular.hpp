@@ -5,6 +5,7 @@
 #include "fastwfc/graph_wfc.hpp"
 #include "fastwfc/run_wfc.hpp"
 #include "fastwfc/wfc_result.hpp"
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -94,12 +95,14 @@ struct RectangularResult {
 inline std::optional<RectangularResult>
 run_wfc_rectangular(const Graph &g, int height, int width,
                     const std::vector<double> &pattern_freq,
-                    const GraphPropagator::PropagatorState &prop_state, int seed,
-                    GraphWFCCallbacks callbacks = {}) noexcept {
-  auto out = run_wfc(g, pattern_freq, prop_state, seed, std::move(callbacks));
+                    const GraphPropagator::PropagatorState &prop_state,
+                    std::uint32_t seed, GraphWFCCallbacks callbacks = {},
+                    WFCRunOptions opts = {}) noexcept {
+  auto out = run_wfc(g, pattern_freq, prop_state, seed, std::move(callbacks),
+                    std::move(opts));
   if (!out || static_cast<int>(out->size()) != height * width)
     return std::nullopt;
-  return RectangularResult(std::move(*out), height, width);
+  return RectangularResult(std::move(out.value()), height, width);
 }
 
 /** Config for rectangular WFC. */
@@ -109,7 +112,7 @@ struct RectangularConfig {
   int height_ = 0;
   int width_ = 0;
   bool periodic_ = true;
-  int seed_ = 0;
+  std::uint32_t seed_ = 0;
 
   RectangularConfig &propagator_state(GraphPropagator::PropagatorState p) {
     propagator = std::move(p);
@@ -131,7 +134,7 @@ struct RectangularConfig {
     periodic_ = p;
     return *this;
   }
-  RectangularConfig &seed(int s) {
+  RectangularConfig &seed(std::uint32_t s) {
     seed_ = s;
     return *this;
   }
