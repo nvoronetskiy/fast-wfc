@@ -10,6 +10,11 @@
 #include "fastwfc/run_wfc.hpp"
 #include "fastwfc/types.hpp"
 #include "fastwfc/wfc_result.hpp"
+#include "fastwfc_helpers/bitmap.hpp"
+#include "fastwfc_helpers/bitmap_io.hpp"
+#include "fastwfc_helpers/hexagonal.hpp"
+#include "fastwfc_helpers/map_renderer.hpp"
+#include "fastwfc_helpers/pattern_extractor.hpp"
 #include "fastwfc_helpers/rectangular.hpp"
 #include "fastwfc_helpers/quad_propagators.hpp"
 
@@ -421,6 +426,125 @@ TEST_CASE("run_wfc backtracking - path graph", "[backtrack]") {
   auto out = run_wfc(g, {1.0, 1.0}, prop, 42u, {}, opts);
   REQUIRE(out.has_value());
   REQUIRE(out->size() == 3);
+}
+
+// -----------------------------------------------------------------------------
+// Bitmap and image tests (stages 1-2)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("Bitmap - generate_checkerboard", "[bitmap]") {
+  auto bmp = generate_checkerboard(8, 8);
+  REQUIRE(bmp.width == 8);
+  REQUIRE(bmp.height == 8);
+  REQUIRE(bmp.at(0, 0) != bmp.at(1, 0));
+  REQUIRE(bmp.at(0, 0) == bmp.at(1, 1));
+}
+
+TEST_CASE("Bitmap - generate_noise", "[bitmap]") {
+  auto bmp = generate_noise(16, 16, 42);
+  REQUIRE(bmp.width == 16);
+  REQUIRE(bmp.height == 16);
+  REQUIRE(bmp.size() == 256u);
+}
+
+TEST_CASE("Bitmap - generate_simple_tileset", "[bitmap]") {
+  auto bmp = generate_simple_tileset(4, 4, 6);
+  REQUIRE(bmp.width >= 4);
+  REQUIRE(bmp.height >= 4);
+}
+
+TEST_CASE("Bitmap - save and load PNG roundtrip", "[bitmap]") {
+  auto orig = generate_checkerboard(4, 4);
+  const char *path = "test_checkerboard.png";
+  REQUIRE(save_png(orig, path));
+  auto loaded = load_image(path);
+  REQUIRE(loaded.has_value());
+  REQUIRE(loaded->width == orig.width);
+  REQUIRE(loaded->height == orig.height);
+  REQUIRE(loaded->pixels == orig.pixels);
+}
+
+// -----------------------------------------------------------------------------
+// Pattern extractor (stage 3)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("extract_tileset - from checkerboard 2x2 tiles", "[tileset]") {
+  auto bmp = generate_checkerboard(4, 4);
+  auto ext = extract_tileset(bmp, 2, 2);
+  REQUIRE(ext.tiles.size() == 2u);
+  REQUIRE(ext.frequencies.size() == 2u);
+  REQUIRE(ext.propagator.size() == 2u);
+  REQUIRE(propagator_matches_graph(make_rectangular_lattice(2, 2, true), ext.propagator));
+}
+
+TEST_CASE("extract_tileset - WFC from extracted tiles", "[tileset]") {
+  auto bmp = generate_checkerboard(4, 4);
+  auto ext = extract_tileset(bmp, 2, 2);
+  Graph g = make_rectangular_lattice(3, 3, true);
+  auto out = run_wfc(g, ext.frequencies, ext.propagator, 42u);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, ext.propagator));
+}
+
+// -----------------------------------------------------------------------------
+// Hexagonal topology (stage 4)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("make_hexagonal_lattice - structure", "[hex]") {
+  Graph g = make_hexagonal_lattice(3, 4, false);
+  REQUIRE(g.num_vertices == 12);
+  REQUIRE(validate_graph_consistency(g));
+}
+
+TEST_CASE("WFC - hex chess propagator", "[hex]") {
+  Graph g = make_hexagonal_lattice(2, 3, true);
+  auto prop = make_hex_chess_propagator();
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 42u);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+TEST_CASE("WFC - hex fully connected", "[hex]") {
+  Graph g = make_hexagonal_lattice(2, 2, true);
+  auto prop = make_hex_fully_connected_propagator(3);
+  auto out = run_wfc(g, {1.0, 1.0, 1.0}, prop, 7u);
+  REQUIRE(out.has_value());
+  REQUIRE(out->satisfies(g, prop));
+}
+
+// -----------------------------------------------------------------------------
+// Map renderer (stage 5)
+// -----------------------------------------------------------------------------
+
+TEST_CASE("result_to_tileset_image", "[render]") {
+  auto bmp = generate_checkerboard(4, 4);
+  auto ext = extract_tileset(bmp, 2, 2);
+  auto out = run_wfc(make_rectangular_lattice(2, 2, true), ext.frequencies, ext.propagator, 1u);
+  REQUIRE(out.has_value());
+  auto img = result_to_tileset_image(out->pattern_ids(), 2, 2, ext.tiles, 2, 2);
+  REQUIRE(!img.empty());
+  REQUIRE(img.width == 4);
+  REQUIRE(img.height == 4);
+}
+
+TEST_CASE("result_to_index_image", "[render]") {
+  std::vector<unsigned> result = {0, 1, 1, 0};
+  std::vector<std::uint32_t> palette = {Bitmap::rgba(255, 0, 0), Bitmap::rgba(0, 255, 0)};
+  auto img = result_to_index_image(result, 2, 2, palette);
+  REQUIRE(img.width == 2);
+  REQUIRE(img.height == 2);
+  REQUIRE(img.at(0, 0) == palette[0]);
+  REQUIRE(img.at(1, 0) == palette[1]);
+}
+
+TEST_CASE("result_to_hex_image", "[render]") {
+  Graph g = make_hexagonal_lattice(2, 2, true);
+  auto prop = make_hex_fully_connected_propagator(2);
+  auto out = run_wfc(g, {1.0, 1.0}, prop, 5u);
+  REQUIRE(out.has_value());
+  std::vector<std::uint32_t> palette = {Bitmap::rgba(255, 0, 0), Bitmap::rgba(0, 0, 255)};
+  auto img = result_to_hex_image(out->pattern_ids(), 2, 2, palette, 4);
+  REQUIRE(!img.empty());
 }
 
 TEST_CASE("RectangularConfig with backtrack - via with_run_options", "[backtrack]") {

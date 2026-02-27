@@ -30,13 +30,19 @@ install(TARGETS fastwfc EXPORT FastWFCConfig
 install(DIRECTORY fastwfc/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/fastwfc FILES_MATCHING PATTERN "*.hpp")
 
 # -----------------------------------------------------------------------------
-# fastwfc_helpers - rectangular lattice, quad propagators (header-only)
+# fastwfc_helpers - rectangular lattice, quad propagators, bitmap I/O
 # -----------------------------------------------------------------------------
 
-add_library(fastwfc_helpers INTERFACE)
-
-target_include_directories(fastwfc_helpers INTERFACE
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-
-target_link_libraries(fastwfc_helpers INTERFACE fastwfc)
+find_package(Stb REQUIRED)
+add_library(fastwfc_helpers STATIC
+  fastwfc_helpers/bitmap_io.cpp
+  fastwfc_helpers/pattern_extractor.cpp
+  fastwfc_helpers/hexagonal.cpp
+  fastwfc_helpers/map_renderer.cpp
+)
+target_include_directories(fastwfc_helpers
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+  PRIVATE ${Stb_INCLUDE_DIR})
+target_link_libraries(fastwfc_helpers PUBLIC fastwfc)
