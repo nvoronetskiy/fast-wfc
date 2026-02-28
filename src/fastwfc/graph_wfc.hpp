@@ -47,6 +47,7 @@ private:
   GraphPropagator propagator;
   GraphWFCCallbacks callbacks;
   mutable int cached_collapsed_ = -1;
+  std::vector<size_t> pattern_usage_;
 
   std::vector<unsigned> wave_to_output_1d() const noexcept;
   double progress_fraction() const noexcept;

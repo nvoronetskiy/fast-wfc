@@ -130,6 +130,37 @@ Bitmap result_to_overlapping_image(const std::vector<unsigned> &result, int heig
   return out;
 }
 
+Bitmap result_to_overlapping_image_stitched(const std::vector<unsigned> &result,
+                                            int height, int width,
+                                            const std::vector<Bitmap> &patterns,
+                                            int pattern_size) {
+  if (patterns.empty() || pattern_size <= 0 ||
+      static_cast<int>(result.size()) != height * width)
+    return Bitmap();
+  const int N = pattern_size;
+  const int out_w = width + N - 1;
+  const int out_h = height + N - 1;
+  Bitmap out(out_w, out_h);
+  for (int py = 0; py < out_h; ++py) {
+    for (int px = 0; px < out_w; ++px) {
+      int gx = std::max(0, std::min(px - N + 1, width - 1));
+      int gy = std::max(0, std::min(py - N + 1, height - 1));
+      int dx = px - gx;
+      int dy = py - gy;
+      if (dx < 0 || dx >= N || dy < 0 || dy >= N) {
+        gx = std::min(px, width - 1);
+        gy = std::min(py, height - 1);
+        dx = px - gx;
+        dy = py - gy;
+      }
+      unsigned pid = result[static_cast<size_t>(gy * width + gx)];
+      if (pid >= patterns.size()) pid = 0;
+      out.at(px, py) = patterns[pid].at(dx, dy);
+    }
+  }
+  return out;
+}
+
 Bitmap result_to_index_image(const std::vector<unsigned> &result, int height, int width,
                              const std::vector<std::uint32_t> &palette) {
   if (static_cast<int>(result.size()) != height * width) return Bitmap();

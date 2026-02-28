@@ -96,9 +96,10 @@ int main(int argc, char **argv) {
   std::string out_dir = make_output_dir();
   std::cout << "WFC Demo: sample=" << sample << "\n";
 
-  // --- 1. Overlapping model (24x24) ---
+  // --- 1. Overlapping model (24x24 → stitched, scaled to 512) ---
   {
-    std::cout << "[1/3] Overlapping (24x24)...\n";
+    const int grid_sz = 24;
+    std::cout << "[1/3] Overlapping (" << grid_sz << "x" << grid_sz << ")...\n";
     std::cout << "  load " << sample << "... ";
     auto src = load_image(sample);
     if (!src || src->empty()) {
@@ -116,14 +117,15 @@ int main(int argc, char **argv) {
         std::cerr << "failed (image too large or too many patterns?)\n";
       } else {
         std::cout << ext.tiles.size() << " patterns\n";
-        std::cout << "  run WFC (24x24)...\n";
-        Graph g = make_rectangular_lattice(24, 24, true);
+        std::cout << "  run WFC (" << grid_sz << "x" << grid_sz << ")...\n";
+        Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
         WFCRunOptions opts;
         opts.max_restarts = 200;
         std::vector<double> flat(ext.frequencies.size());
         double s = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
-          flat[i] = std::sqrt(ext.frequencies[i] + 1e-9);
+          double fq = ext.frequencies[i] + 1e-9;
+          flat[i] = std::sqrt(fq) + 0.15;
           s += flat[i];
         }
         for (auto& f : flat) f /= s;
@@ -131,8 +133,10 @@ int main(int argc, char **argv) {
                           make_progress_callbacks("sample"), opts);
         if (out.has_value()) {
           std::cout << "\n  render, save... ";
-          auto img = result_to_overlapping_image(out->pattern_ids(), 24, 24,
-                                                 ext.tiles, N);
+          auto stitched = result_to_overlapping_image_stitched(out->pattern_ids(),
+                                                              grid_sz, grid_sz, ext.tiles, N);
+          save_png(stitched, out_dir + "/wfc_from_sample_stitched_raw.png");
+          auto img = scale_bitmap(stitched, 512, 512);
           std::string path = out_dir + "/wfc_from_sample.png";
           if (save_png(img, path))
             std::cout << "Saved: " << path << "\n";
@@ -145,7 +149,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  // --- 2b. 512x512 from sample (32x32 grid, 16x16 tiles) ---
+  // --- 2b. 512x512 from sample (64x64 grid → stitched ~67x67, scaled to 512) ---
   {
     std::cout << "[2/3] Overlapping 512x512...\n";
     auto src = load_image(sample);
@@ -153,7 +157,6 @@ int main(int argc, char **argv) {
       Bitmap work = maybe_downscale(std::move(*src));
       const int N = pick_pattern_size(work.width, work.height);
       const int grid_size = 32;
-      const int tile_size = 16;
       std::cout << "  extract " << N << "x" << N << " (" << work.width << "x"
                 << work.height << ") patterns... ";
       auto ext = extract_overlapping_patterns(work, N);
@@ -161,19 +164,15 @@ int main(int argc, char **argv) {
         std::cerr << "failed (image too large or too many patterns?)\n";
       } else {
         std::cout << ext.tiles.size() << " patterns\n";
-        std::cout << "  scale tiles to " << tile_size << "x" << tile_size << "... ";
-        std::vector<Bitmap> scaled_tiles(ext.tiles.size());
-        for (size_t i = 0; i < ext.tiles.size(); ++i)
-          scaled_tiles[i] = scale_bitmap(ext.tiles[i], tile_size, tile_size);
-        std::cout << "done\n";
-        std::cout << "  run WFC (32x32)...\n";
+        std::cout << "  run WFC (" << grid_size << "x" << grid_size << ")...\n";
         Graph g = make_rectangular_lattice(grid_size, grid_size, true);
         WFCRunOptions opts;
         opts.max_restarts = 100;
         std::vector<double> flat_freq(ext.frequencies.size());
         double sum = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
-          flat_freq[i] = std::sqrt(ext.frequencies[i] + 1e-9);
+          double fq = ext.frequencies[i] + 1e-9;
+          flat_freq[i] = std::sqrt(fq) + 0.15;
           sum += flat_freq[i];
         }
         for (auto& f : flat_freq) f /= sum;
@@ -181,9 +180,11 @@ int main(int argc, char **argv) {
                           make_progress_callbacks("512"), opts);
         if (out.has_value()) {
           std::cout << "\n  render, save... ";
-          auto img = result_to_tileset_image(out->pattern_ids(), grid_size,
-                                             grid_size, scaled_tiles,
-                                             tile_size, tile_size);
+          auto stitched = result_to_overlapping_image_stitched(out->pattern_ids(),
+                                                              grid_size, grid_size,
+                                                              ext.tiles, N);
+          save_png(stitched, out_dir + "/wfc_512_stitched_raw.png");
+          auto img = scale_bitmap(stitched, 512, 512);
           std::string path = out_dir + "/wfc_512.png";
           if (save_png(img, path))
             std::cout << "Saved: " << path << "\n";
@@ -228,12 +229,11 @@ int main(int argc, char **argv) {
           Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
           WFCRunOptions opts;
           opts.max_restarts = 500;
-          // Flatten frequency skew: sqrt(freq) so common patterns (e.g. 13%) don't
-          // dominate; avoids "one tile everywhere" while keeping some structure.
           std::vector<double> flat_freq(ext.frequencies.size());
           double sum = 0;
           for (size_t i = 0; i < ext.frequencies.size(); ++i) {
-            flat_freq[i] = std::sqrt(ext.frequencies[i] + 1e-9);
+            double fq = ext.frequencies[i] + 1e-9;
+            flat_freq[i] = std::sqrt(fq) + 0.15;
             sum += flat_freq[i];
           }
           for (auto& f : flat_freq) f /= sum;

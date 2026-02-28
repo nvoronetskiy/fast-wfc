@@ -34,9 +34,11 @@ install(DIRECTORY fastwfc/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/fastwfc FILES
 # -----------------------------------------------------------------------------
 
 find_package(Stb REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 string(REPLACE "\\" "/" _repo_root "${CMAKE_SOURCE_DIR}")
 add_library(fastwfc_helpers STATIC
   fastwfc_helpers/bitmap_io.cpp
+  fastwfc_helpers/debug_visualization.cpp
   fastwfc_helpers/output_dir.cpp
   fastwfc_helpers/pattern_extractor.cpp
   fastwfc_helpers/hexagonal.cpp
@@ -48,4 +50,4 @@ target_include_directories(fastwfc_helpers
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
   PRIVATE ${Stb_INCLUDE_DIR})
-target_link_libraries(fastwfc_helpers PUBLIC fastwfc)
+target_link_libraries(fastwfc_helpers PUBLIC fastwfc nlohmann_json::nlohmann_json)

@@ -137,7 +137,8 @@ int main(int argc, char **argv) {
   std::vector<double> flat_freq(ext.frequencies.size());
   double sum = 0;
   for (size_t i = 0; i < ext.frequencies.size(); ++i) {
-    flat_freq[i] = std::sqrt(ext.frequencies[i] + 1e-9);
+    double fq = ext.frequencies[i] + 1e-9;
+    flat_freq[i] = std::sqrt(fq) + 0.15;
     sum += flat_freq[i];
   }
   for (auto &f : flat_freq) f /= sum;

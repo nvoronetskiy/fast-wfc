@@ -10,6 +10,7 @@ void GraphWFC::reset(unsigned seed,
   gen.seed(seed);
   wave.reset();
   propagator.reset();
+  pattern_usage_.assign(nb_patterns, 0);
   invalidate_progress_cache();
   if (initial) apply_initial_constraints(*initial);
 }
@@ -81,7 +82,7 @@ GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
     : gen(seed), patterns_frequencies(std::move(pattern_freq)), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
       nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
-      callbacks(std::move(cbs)) {
+      callbacks(std::move(cbs)), pattern_usage_(prop_state.size(), 0) {
   normalize(patterns_frequencies);
 }
 
@@ -139,8 +140,10 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   std::vector<std::pair<size_t, double>> allowed;
   allowed.reserve(nb_patterns);
   for (size_t k = 0; k < nb_patterns; ++k) {
-    if (wave.get(VertexId(argmin), PatternId(static_cast<unsigned>(k))))
-      allowed.emplace_back(k, patterns_frequencies[k]);
+    if (wave.get(VertexId(argmin), PatternId(static_cast<unsigned>(k)))) {
+      double w = patterns_frequencies[k] / (1.0 + 0.15 * pattern_usage_[k]);
+      allowed.emplace_back(k, w);
+    }
   }
 
   size_t chosen;
@@ -172,6 +175,7 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
       wave.set(argmin_v, PatternId(static_cast<unsigned>(k)), false);
     }
   }
+  ++pattern_usage_[chosen];
   invalidate_progress_cache();
   if (callbacks.on_collapse)
     callbacks.on_collapse(argmin_v, chosen_p);

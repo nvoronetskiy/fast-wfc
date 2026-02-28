@@ -2,10 +2,6 @@
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "fastwfc",
   "version": "1.0.0",
-  "dependencies": [
-    "catch2",
-    "immer",
-    "stb"
-  ],
+  "dependencies": ["catch2", "immer", "nlohmann-json", "stb"],
   "builtin-baseline": "ffc071e0c08432c60c9b64f00334c0227667931b"
 }

@@ -31,6 +31,15 @@ Bitmap result_to_overlapping_image(const std::vector<unsigned> &result, int heig
                                    int width, const std::vector<Bitmap> &patterns,
                                    int pattern_size);
 
+/**
+ * Render overlapping-model result by placing NxN patterns with 1-pixel stride.
+ * Output (width+N-1) x (height+N-1). Patterns overlap; overlapping regions match.
+ */
+Bitmap result_to_overlapping_image_stitched(const std::vector<unsigned> &result,
+                                            int height, int width,
+                                            const std::vector<Bitmap> &patterns,
+                                            int pattern_size);
+
 /** Same, but scale output so each cell becomes scale x scale pixels. */
 Bitmap result_to_overlapping_image_scaled(const std::vector<unsigned> &result,
                                           int height, int width,
