@@ -62,6 +62,14 @@ public:
     return *this;
   }
 
+  /** Number of rules for (pattern, direction). */
+  [[nodiscard]] size_t rule_count(PatternId pattern_a, EdgeIndex direction) const noexcept {
+    unsigned pa = pattern_a.value;
+    int d = direction.value;
+    if (pa >= num_patterns_ || d < 0 || d >= max_degree_) return 0;
+    return state_[pa][static_cast<size_t>(d)].size();
+  }
+
   /** Build the propagator state. */
   GraphPropagator::PropagatorState build() { return std::move(state_); }
 

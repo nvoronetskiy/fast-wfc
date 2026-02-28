@@ -4,6 +4,63 @@
 
 namespace fastwfc_helpers {
 
+namespace {
+void get_tile_edge(const Bitmap &tile, int dir, std::vector<std::uint32_t> &out) {
+  const int w = tile.width, h = tile.height;
+  out.clear();
+  if (dir == 0) {
+    for (int x = 0; x < w; ++x) out.push_back(tile.at(x, 0));
+  } else if (dir == 1) {
+    for (int y = 0; y < h; ++y) out.push_back(tile.at(0, y));
+  } else if (dir == 2) {
+    for (int y = 0; y < h; ++y) out.push_back(tile.at(w - 1, y));
+  } else {
+    for (int x = 0; x < w; ++x) out.push_back(tile.at(x, h - 1));
+  }
+}
+} // namespace
+
+bool check_no_seams(const std::vector<unsigned> &result, int grid_h, int grid_w,
+                    const std::vector<Bitmap> &tiles) noexcept {
+  if (static_cast<int>(result.size()) != grid_h * grid_w || tiles.empty()) return false;
+  std::vector<std::uint32_t> ea, eb;
+  for (int y = 0; y < grid_h; ++y) {
+    for (int x = 0; x < grid_w; ++x) {
+      unsigned pa = result[static_cast<size_t>(y * grid_w + x)];
+      if (pa >= tiles.size()) return false;
+      if (x + 1 < grid_w) {
+        unsigned pb = result[static_cast<size_t>(y * grid_w + x + 1)];
+        if (pb >= tiles.size()) return false;
+        get_tile_edge(tiles[pa], 2, ea);
+        get_tile_edge(tiles[pb], 1, eb);
+        if (ea != eb) return false;
+      }
+      if (y + 1 < grid_h) {
+        unsigned pb = result[static_cast<size_t>((y + 1) * grid_w + x)];
+        if (pb >= tiles.size()) return false;
+        get_tile_edge(tiles[pa], 3, ea);
+        get_tile_edge(tiles[pb], 0, eb);
+        if (ea != eb) return false;
+      }
+    }
+  }
+  return true;
+}
+
+Bitmap tiles_to_grid_image(const std::vector<Bitmap> &tiles, int tiles_per_row) {
+  if (tiles.empty()) return Bitmap();
+  const int tw = tiles[0].width;
+  const int th = tiles[0].height;
+  if (tw <= 0 || th <= 0) return Bitmap();
+  int cols = tiles_per_row > 0 ? tiles_per_row
+                               : static_cast<int>(std::ceil(std::sqrt(static_cast<double>(tiles.size()))));
+  if (cols < 1) cols = 1;
+  const int rows = static_cast<int>((tiles.size() + static_cast<size_t>(cols) - 1) / cols);
+  std::vector<unsigned> idx(static_cast<size_t>(rows) * cols, 0u);
+  for (size_t i = 0; i < tiles.size(); ++i) idx[i] = static_cast<unsigned>(i);
+  return result_to_tileset_image(idx, rows, cols, tiles, tw, th);
+}
+
 Bitmap result_to_tileset_image(const std::vector<unsigned> &result, int height, int width,
                                const std::vector<Bitmap> &tiles, int tile_w, int tile_h) {
   if (tiles.empty() || tile_w <= 0 || tile_h <= 0 ||
@@ -22,6 +79,52 @@ Bitmap result_to_tileset_image(const std::vector<unsigned> &result, int height, 
             out.at(x * tile_w + dx, y * tile_h + dy) = tile.at(dx, dy);
         }
       }
+    }
+  }
+  return out;
+}
+
+Bitmap result_to_overlapping_image_scaled(const std::vector<unsigned> &result,
+                                          int height, int width,
+                                          const std::vector<Bitmap> &patterns,
+                                          int pattern_size, int scale) {
+  if (patterns.empty() || pattern_size <= 0 || scale <= 0 ||
+      static_cast<int>(result.size()) != height * width)
+    return Bitmap();
+  const int cx = pattern_size / 2;
+  const int cy = pattern_size / 2;
+  if (cx >= pattern_size || cy >= pattern_size) return Bitmap();
+  Bitmap out(width * scale, height * scale);
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      unsigned pid = result[static_cast<size_t>(y * width + x)];
+      if (pid >= patterns.size()) pid = 0;
+      std::uint32_t c = patterns[pid].at(cx, cy);
+      for (int dy = 0; dy < scale; ++dy) {
+        for (int dx = 0; dx < scale; ++dx) {
+          out.at(x * scale + dx, y * scale + dy) = c;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+Bitmap result_to_overlapping_image(const std::vector<unsigned> &result, int height,
+                                   int width, const std::vector<Bitmap> &patterns,
+                                   int pattern_size) {
+  if (patterns.empty() || pattern_size <= 0 ||
+      static_cast<int>(result.size()) != height * width)
+    return Bitmap();
+  const int cx = pattern_size / 2;
+  const int cy = pattern_size / 2;
+  if (cx >= pattern_size || cy >= pattern_size) return Bitmap();
+  Bitmap out(width, height);
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      unsigned pid = result[static_cast<size_t>(y * width + x)];
+      if (pid >= patterns.size()) pid = 0;
+      out.at(x, y) = patterns[pid].at(cx, cy);
     }
   }
   return out;

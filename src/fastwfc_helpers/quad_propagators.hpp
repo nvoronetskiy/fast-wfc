@@ -58,4 +58,19 @@ inline GraphPropagator::PropagatorState make_empty_propagator() {
   return PropagatorBuilder(2, 4).build();
 }
 
+/** Landscape: grass(0), water(1), sand(2). Grass<->grass/sand, water<->water/sand, sand<->all. */
+inline GraphPropagator::PropagatorState make_landscape_propagator() {
+  PropagatorBuilder b(3, 4);
+  for (int d = 0; d < 4; ++d) {
+    b.add_rule(PatternId(0), EdgeIndex(d), PatternId(0));
+    b.add_rule(PatternId(0), EdgeIndex(d), PatternId(2));
+    b.add_rule(PatternId(2), EdgeIndex(d), PatternId(0));
+    b.add_rule(PatternId(1), EdgeIndex(d), PatternId(1));
+    b.add_rule(PatternId(1), EdgeIndex(d), PatternId(2));
+    b.add_rule(PatternId(2), EdgeIndex(d), PatternId(1));
+    b.add_rule(PatternId(2), EdgeIndex(d), PatternId(2));
+  }
+  return b.build();
+}
+
 } // namespace fastwfc_helpers

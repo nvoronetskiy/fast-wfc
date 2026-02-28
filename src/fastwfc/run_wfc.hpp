@@ -65,6 +65,8 @@ struct WFCRunResult {
   }
 
   std::optional<WFCResult> result;
+  /** Partial pattern IDs when algorithm_failed; use to save incomplete output. */
+  std::optional<std::vector<unsigned>> partial_result;
   Error error = Error::none;
 
   bool has_value() const noexcept { return result.has_value(); }
@@ -145,6 +147,8 @@ inline WFCRunResult run_wfc_impl(
       out.result = WFCResult(std::move(*raw));
       return out;
     }
+    out.partial_result = wfc.get_partial_result(
+        seed + static_cast<std::uint32_t>(attempt));
     if (attempt < opts.max_restarts) callbacks = {};
   }
   out.error = WFCRunResult::Error::algorithm_failed;

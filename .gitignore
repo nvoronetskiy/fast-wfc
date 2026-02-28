@@ -1,8 +1,13 @@
 # The executable
 wfc
 example/
+
+# Output (wfc_demo, wfc_synthetic)
+_output/
 build/
+build_*/
 .vcpkg/
+vcpkg_installed/
 
 
 # The library files

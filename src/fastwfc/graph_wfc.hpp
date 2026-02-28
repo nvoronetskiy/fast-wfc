@@ -74,6 +74,9 @@ public:
   /** Run until done. max_iterations=0 means unlimited. */
   std::optional<std::vector<unsigned>> run(size_t max_iterations = 0) noexcept;
 
+  /** Current state as pattern IDs. Use on failure to save partial. Picks randomly among allowed. */
+  std::vector<unsigned> get_partial_result(std::uint32_t rng_seed = 12345u) const noexcept;
+
   /** Reset for restart with new seed. Reuses allocated memory. */
   void reset(unsigned seed,
              const std::vector<InitialConstraint> *initial = nullptr) noexcept;

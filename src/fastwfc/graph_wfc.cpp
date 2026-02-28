@@ -52,6 +52,29 @@ std::vector<unsigned> GraphWFC::wave_to_output_1d() const noexcept {
   return out;
 }
 
+std::vector<unsigned> GraphWFC::get_partial_result(std::uint32_t rng_seed) const noexcept {
+  std::vector<unsigned> out(static_cast<size_t>(graph.num_vertices));
+  if (nb_patterns <= 1) return out;
+  std::minstd_rand rng(rng_seed);
+  std::vector<unsigned> allowed;
+  allowed.reserve(nb_patterns);
+  for (int i = 0; i < graph.num_vertices; ++i) {
+    allowed.clear();
+    for (size_t k = 0; k < nb_patterns; ++k) {
+      if (wave.get(VertexId(i), PatternId(static_cast<unsigned>(k))))
+        allowed.push_back(static_cast<unsigned>(k));
+    }
+    if (allowed.empty()) {
+      out[static_cast<size_t>(i)] = static_cast<unsigned>(rng() % nb_patterns);
+    } else if (allowed.size() == 1u) {
+      out[static_cast<size_t>(i)] = allowed[0];
+    } else {
+      out[static_cast<size_t>(i)] = allowed[static_cast<size_t>(rng() % allowed.size())];
+    }
+  }
+  return out;
+}
+
 GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    GraphPropagator::PropagatorState prop_state, unsigned seed,
                    GraphWFCCallbacks cbs) noexcept

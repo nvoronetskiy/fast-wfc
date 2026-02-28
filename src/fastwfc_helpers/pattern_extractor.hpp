@@ -14,6 +14,10 @@ struct TilesetExtract {
   GraphPropagator::PropagatorState propagator;
   std::vector<double> frequencies;
   std::vector<Bitmap> tiles;
+  /** Pattern ID at each grid cell (row-major), same order as extraction. */
+  std::vector<unsigned> source_layout;
+  int source_grid_h = 0;
+  int source_grid_w = 0;
 };
 
 /**
@@ -21,5 +25,12 @@ struct TilesetExtract {
  * Quad lattice: up(0), left(1), right(2), down(3).
  */
 TilesetExtract extract_tileset(const Bitmap &src, int tile_w, int tile_h);
+
+/**
+ * Overlapping model: slide NxN window with step 1. Patterns compatible when
+ * overlapping regions match (like mxgmn WFC). Use with samples from
+ * https://github.com/mxgmn/WaveFunctionCollapse/tree/master/samples
+ */
+TilesetExtract extract_overlapping_patterns(const Bitmap &src, int pattern_size);
 
 } // namespace fastwfc_helpers

@@ -8,6 +8,13 @@
 
 namespace fastwfc_helpers {
 
+/** Render tileset as a grid image (all tiles in one picture). */
+Bitmap tiles_to_grid_image(const std::vector<Bitmap> &tiles, int tiles_per_row = 0);
+
+/** Check that adjacent tiles match at edges (no visible seams). Dir: 0=top,1=left,2=right,3=bottom. */
+bool check_no_seams(const std::vector<unsigned> &result, int grid_h, int grid_w,
+                    const std::vector<Bitmap> &tiles) noexcept;
+
 /**
  * Render WFCResult to bitmap using tileset.
  * Rectangular grid: result indices map to at(y, x) = y*width + x.
@@ -18,6 +25,17 @@ Bitmap result_to_tileset_image(const std::vector<unsigned> &result, int height, 
 /** Same but with color palette (one color per pattern index). */
 Bitmap result_to_index_image(const std::vector<unsigned> &result, int height, int width,
                              const std::vector<std::uint32_t> &palette);
+
+/** Render overlapping-model result: each cell = center pixel of its NxN pattern. */
+Bitmap result_to_overlapping_image(const std::vector<unsigned> &result, int height,
+                                   int width, const std::vector<Bitmap> &patterns,
+                                   int pattern_size);
+
+/** Same, but scale output so each cell becomes scale x scale pixels. */
+Bitmap result_to_overlapping_image_scaled(const std::vector<unsigned> &result,
+                                          int height, int width,
+                                          const std::vector<Bitmap> &patterns,
+                                          int pattern_size, int scale);
 
 /**
  * Render hexagonal WFCResult to bitmap.

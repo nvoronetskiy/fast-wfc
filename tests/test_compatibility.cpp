@@ -488,6 +488,80 @@ TEST_CASE("extract_tileset - WFC from extracted tiles", "[tileset]") {
   REQUIRE(out->size() == static_cast<size_t>(g.num_vertices));
 }
 
+TEST_CASE("tiled WFC - source_layout roundtrip (solid 4x4)", "[tileset]") {
+  Bitmap src(4, 4);
+  for (auto &p : src.pixels) p = Bitmap::rgba(100, 100, 100);
+  auto ext = extract_tileset(src, 2, 2);
+  REQUIRE(ext.tiles.size() == 1u);
+  REQUIRE(ext.source_layout.size() == 4u);
+
+  auto src_img = result_to_tileset_image(
+      ext.source_layout, ext.source_grid_h, ext.source_grid_w, ext.tiles, 2, 2);
+  REQUIRE(!src_img.empty());
+  REQUIRE(src_img.pixels == src.pixels);
+  REQUIRE(check_no_seams(ext.source_layout, ext.source_grid_h, ext.source_grid_w,
+                         ext.tiles));
+}
+
+TEST_CASE("tiled WFC - checkerboard roundtrip (visual unit test)", "[tileset]") {
+  auto src = generate_checkerboard(8, 8);
+  const int tile_w = 2, tile_h = 2;
+  auto ext = extract_tileset(src, tile_w, tile_h);
+  REQUIRE(ext.tiles.size() >= 1u);
+
+  auto src_img = result_to_tileset_image(
+      ext.source_layout, ext.source_grid_h, ext.source_grid_w, ext.tiles,
+      tile_w, tile_h);
+  REQUIRE(!src_img.empty());
+  // Interior extraction: compare with center region (offset 1 tile)
+  Bitmap expected_interior =
+      crop_bitmap(src, tile_w, tile_h,
+                  ext.source_grid_w * tile_w, ext.source_grid_h * tile_h);
+  REQUIRE(src_img.pixels == expected_interior.pixels);
+
+  const int grid_h = ext.source_grid_h, grid_w = ext.source_grid_w;
+  Graph g = make_rectangular_lattice(grid_h, grid_w, true);
+  auto out = run_wfc(g, ext.frequencies, ext.propagator, 42u);
+  REQUIRE(out.has_value());
+
+  auto img = result_to_tileset_image(out->pattern_ids(), grid_h, grid_w,
+                                     ext.tiles, tile_w, tile_h);
+  REQUIRE(!img.empty());
+  REQUIRE(img.pixels == expected_interior.pixels);
+
+  (void)save_png(img, "test_golden_checkerboard.png");
+}
+
+TEST_CASE("tiled WFC - source layout satisfies propagator (ref-0.png)", "[tileset]") {
+  auto loaded = load_image("samples/ref-0.png");
+  if (!loaded || loaded->empty())
+    SKIP("samples/ref-0.png not found");
+
+  // Crop (no scale) to avoid boundary artifacts: 96x96 -> interior 4x4 grid
+  Bitmap work = crop_bitmap(*loaded, 0, 0, 96, 96);
+  if (work.empty()) SKIP("ref-0.png too small");
+  const int tile_w = 16, tile_h = 16;
+  auto ext = extract_tileset(work, tile_w, tile_h);
+  REQUIRE(!ext.tiles.empty());
+  REQUIRE(ext.source_layout.size() ==
+          static_cast<size_t>(ext.source_grid_h) *
+              static_cast<size_t>(ext.source_grid_w));
+
+  auto src_img = result_to_tileset_image(
+      ext.source_layout, ext.source_grid_h, ext.source_grid_w, ext.tiles,
+      tile_w, tile_h);
+  REQUIRE(!src_img.empty());
+  Bitmap expected_interior =
+      crop_bitmap(work, tile_w, tile_h,
+                  ext.source_grid_w * tile_w, ext.source_grid_h * tile_h);
+  REQUIRE(src_img.pixels == expected_interior.pixels);
+
+  Graph g =
+      make_rectangular_lattice(ext.source_grid_h, ext.source_grid_w, false);
+  WFCResult src_result(ext.source_layout);
+  REQUIRE(src_result.satisfies(g, ext.propagator));
+}
+
 // -----------------------------------------------------------------------------
 // Hexagonal topology (stage 4)
 // -----------------------------------------------------------------------------

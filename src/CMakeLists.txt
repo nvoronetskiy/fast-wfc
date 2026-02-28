@@ -34,12 +34,15 @@ install(DIRECTORY fastwfc/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/fastwfc FILES
 # -----------------------------------------------------------------------------
 
 find_package(Stb REQUIRED)
+string(REPLACE "\\" "/" _repo_root "${CMAKE_SOURCE_DIR}")
 add_library(fastwfc_helpers STATIC
   fastwfc_helpers/bitmap_io.cpp
+  fastwfc_helpers/output_dir.cpp
   fastwfc_helpers/pattern_extractor.cpp
   fastwfc_helpers/hexagonal.cpp
   fastwfc_helpers/map_renderer.cpp
 )
+target_compile_definitions(fastwfc_helpers PRIVATE "REPO_ROOT=\"${_repo_root}\"")
 target_include_directories(fastwfc_helpers
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
