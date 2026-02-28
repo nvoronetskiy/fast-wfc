@@ -75,6 +75,9 @@ public:
   /** Lowest-entropy undecided cell, or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
   int get_min_entropy(std::minstd_rand &gen) const noexcept;
 
+  /** Highest-entropy undecided cell (more options), or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
+  int get_max_entropy(std::minstd_rand &gen) const noexcept;
+
   /** For backtracking: copy cells, data, is_impossible to provided vectors. */
   void copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,
                bool &is_impossible_out) const noexcept;

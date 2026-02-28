@@ -84,6 +84,38 @@ Bitmap result_to_tileset_image(const std::vector<unsigned> &result, int height, 
   return out;
 }
 
+Bitmap result_to_tileset_image_with_undecided(
+    const std::vector<unsigned> &result, int height, int width,
+    const std::vector<Bitmap> &tiles, int tile_w, int tile_h,
+    unsigned undecided_sentinel, std::uint32_t undecided_color) {
+  if (tiles.empty() || tile_w <= 0 || tile_h <= 0 ||
+      static_cast<int>(result.size()) != height * width)
+    return Bitmap();
+
+  Bitmap out(width * tile_w, height * tile_h);
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      unsigned pid = result[static_cast<size_t>(y * width + x)];
+      if (pid == undecided_sentinel || pid >= tiles.size()) {
+        for (int dy = 0; dy < tile_h && y * tile_h + dy < out.height; ++dy) {
+          for (int dx = 0; dx < tile_w && x * tile_w + dx < out.width; ++dx) {
+            out.at(x * tile_w + dx, y * tile_h + dy) = undecided_color;
+          }
+        }
+      } else {
+        const Bitmap &tile = tiles[pid];
+        for (int dy = 0; dy < tile_h && y * tile_h + dy < out.height; ++dy) {
+          for (int dx = 0; dx < tile_w && x * tile_w + dx < out.width; ++dx) {
+            if (dx < tile.width && dy < tile.height)
+              out.at(x * tile_w + dx, y * tile_h + dy) = tile.at(dx, dy);
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 Bitmap result_to_overlapping_image_scaled(const std::vector<unsigned> &result,
                                           int height, int width,
                                           const std::vector<Bitmap> &patterns,
@@ -156,6 +188,40 @@ Bitmap result_to_overlapping_image_stitched(const std::vector<unsigned> &result,
       unsigned pid = result[static_cast<size_t>(gy * width + gx)];
       if (pid >= patterns.size()) pid = 0;
       out.at(px, py) = patterns[pid].at(dx, dy);
+    }
+  }
+  return out;
+}
+
+Bitmap result_to_overlapping_image_stitched_with_undecided(
+    const std::vector<unsigned> &result, int height, int width,
+    const std::vector<Bitmap> &patterns, int pattern_size,
+    unsigned undecided_sentinel, std::uint32_t undecided_color) {
+  if (patterns.empty() || pattern_size <= 0 ||
+      static_cast<int>(result.size()) != height * width)
+    return Bitmap();
+  const int N = pattern_size;
+  const int out_w = width + N - 1;
+  const int out_h = height + N - 1;
+  Bitmap out(out_w, out_h);
+  for (int py = 0; py < out_h; ++py) {
+    for (int px = 0; px < out_w; ++px) {
+      int gx = std::max(0, std::min(px - N + 1, width - 1));
+      int gy = std::max(0, std::min(py - N + 1, height - 1));
+      int dx = px - gx;
+      int dy = py - gy;
+      if (dx < 0 || dx >= N || dy < 0 || dy >= N) {
+        gx = std::min(px, width - 1);
+        gy = std::min(py, height - 1);
+        dx = px - gx;
+        dy = py - gy;
+      }
+      unsigned pid = result[static_cast<size_t>(gy * width + gx)];
+      if (pid == undecided_sentinel || pid >= patterns.size()) {
+        out.at(px, py) = undecided_color;
+      } else {
+        out.at(px, py) = patterns[pid].at(dx, dy);
+      }
     }
   }
   return out;

@@ -48,6 +48,11 @@ private:
   GraphWFCCallbacks callbacks;
   mutable int cached_collapsed_ = -1;
   std::vector<size_t> pattern_usage_;
+  double max_entropy_probability_ = 0.0;
+  double diversity_penalty_ = 0.15;
+  double hub_penalty_factor_ = 0.0;
+  double rarity_boost_ = 0.0;
+  std::vector<double> hub_scores_;
 
   std::vector<unsigned> wave_to_output_1d() const noexcept;
   double progress_fraction() const noexcept;
@@ -58,12 +63,18 @@ private:
 public:
   GraphWFC(const Graph &g, std::vector<double> pattern_freq,
            GraphPropagator::PropagatorState prop_state, unsigned seed,
-           GraphWFCCallbacks cbs = {}) noexcept;
+           GraphWFCCallbacks cbs = {},
+           double max_entropy_probability = 0.0,
+           double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
+           double rarity_boost = 0.0, std::vector<double> hub_scores = {}) noexcept;
 
   GraphWFC(const Graph &g, std::vector<double> pattern_freq,
            GraphPropagator::PropagatorState prop_state, unsigned seed,
            GraphWFCCallbacks cbs,
-           const std::vector<InitialConstraint> &initial) noexcept;
+           const std::vector<InitialConstraint> &initial,
+           double max_entropy_probability = 0.0,
+           double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
+           double rarity_boost = 0.0, std::vector<double> hub_scores = {}) noexcept;
 
   enum ObserveStatus { success, failure, to_continue };
   ObserveStatus observe() noexcept;
@@ -77,6 +88,12 @@ public:
 
   /** Current state as pattern IDs. Use on failure to save partial. Picks randomly among allowed. */
   std::vector<unsigned> get_partial_result(std::uint32_t rng_seed = 12345u) const noexcept;
+
+  /**
+   * Current visualization state: decided cells have pattern ID, undecided have
+   * undecided_sentinel (e.g. nb_patterns). For rendering: show tile or solid color.
+   */
+  std::vector<unsigned> get_visualization_state(unsigned undecided_sentinel) const noexcept;
 
   /** Reset for restart with new seed. Reuses allocated memory. */
   void reset(unsigned seed,

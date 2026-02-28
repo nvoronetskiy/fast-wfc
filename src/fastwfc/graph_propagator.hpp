@@ -49,6 +49,10 @@ public:
   void copy_compatible_to(std::vector<std::uint16_t> &out) const noexcept;
   /** For backtracking: restore compatible from snapshot. */
   void restore_compatible_from(const std::vector<std::uint16_t> &src) noexcept;
+
+  /** True if pattern p can have pattern q as neighbor in direction d. */
+  bool allows_neighbor(unsigned pattern_p, int direction_d,
+                      unsigned pattern_q) const noexcept;
 };
 
 /** Check propagator is compatible with graph (pattern count, edge slots > max_edge_direction). */

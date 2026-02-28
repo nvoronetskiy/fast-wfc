@@ -121,6 +121,7 @@ int main(int argc, char **argv) {
         Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
         WFCRunOptions opts;
         opts.max_restarts = 200;
+        opts.max_entropy_probability = 0.35;
         std::vector<double> flat(ext.frequencies.size());
         double s = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
@@ -168,6 +169,7 @@ int main(int argc, char **argv) {
         Graph g = make_rectangular_lattice(grid_size, grid_size, true);
         WFCRunOptions opts;
         opts.max_restarts = 100;
+        opts.max_entropy_probability = 0.35;
         std::vector<double> flat_freq(ext.frequencies.size());
         double sum = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
@@ -229,6 +231,7 @@ int main(int argc, char **argv) {
           Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
           WFCRunOptions opts;
           opts.max_restarts = 500;
+          opts.max_entropy_probability = 0.35;
           std::vector<double> flat_freq(ext.frequencies.size());
           double sum = 0;
           for (size_t i = 0; i < ext.frequencies.size(); ++i) {

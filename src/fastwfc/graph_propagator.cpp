@@ -1,6 +1,7 @@
 #include "graph_propagator.hpp"
 #include "wave.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 /** Max patterns per (pattern, direction) slot — compatible uses uint16_t. */
@@ -83,4 +84,11 @@ void GraphPropagator::restore_compatible_from(const std::vector<std::uint16_t> &
     compatible = src;
   }
   propagating.clear();
+}
+
+bool GraphPropagator::allows_neighbor(unsigned pattern_p, int direction_d,
+                                     unsigned pattern_q) const noexcept {
+  if (!in_bounds(direction_d) || pattern_p >= patterns_size) return false;
+  const auto &vec = propagator_state[pattern_p][static_cast<size_t>(direction_d)];
+  return std::find(vec.begin(), vec.end(), pattern_q) != vec.end();
 }
