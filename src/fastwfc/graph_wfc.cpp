@@ -114,14 +114,16 @@ GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    GraphPropagator::PropagatorState prop_state, unsigned seed,
                    GraphWFCCallbacks cbs, double max_entropy_probability,
                    double diversity_penalty, double hub_penalty_factor,
-                   double rarity_boost, std::vector<double> hub_scores) noexcept
+                   double rarity_boost, bool orderly_collapse,
+                   std::vector<double> hub_scores) noexcept
     : gen(seed), patterns_frequencies(std::move(pattern_freq)), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
       nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
       callbacks(std::move(cbs)), pattern_usage_(nb_patterns, 0),
       max_entropy_probability_(max_entropy_probability),
       diversity_penalty_(diversity_penalty), hub_penalty_factor_(hub_penalty_factor),
-      rarity_boost_(rarity_boost), hub_scores_(std::move(hub_scores)) {
+      rarity_boost_(rarity_boost), orderly_collapse_(orderly_collapse),
+      hub_scores_(std::move(hub_scores)) {
   normalize(patterns_frequencies);
   if (hub_scores_.size() != nb_patterns) hub_scores_.clear();
 }
@@ -132,10 +134,10 @@ GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    const std::vector<InitialConstraint> &initial,
                    double max_entropy_probability, double diversity_penalty,
                    double hub_penalty_factor, double rarity_boost,
-                   std::vector<double> hub_scores) noexcept
+                   bool orderly_collapse, std::vector<double> hub_scores) noexcept
     : GraphWFC(g, std::move(pattern_freq), std::move(prop_state), seed, cbs,
                max_entropy_probability, diversity_penalty, hub_penalty_factor,
-               rarity_boost, std::move(hub_scores)) {
+               rarity_boost, orderly_collapse, std::move(hub_scores)) {
   apply_initial_constraints(initial);
 }
 
@@ -176,9 +178,14 @@ std::optional<std::vector<unsigned>> GraphWFC::run(size_t max_iterations) noexce
 }
 
 GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
-  std::uniform_real_distribution<> pick_dis(0, 1);
-  bool use_max = (max_entropy_probability_ > 0 && pick_dis(gen) < max_entropy_probability_);
-  int argmin = use_max ? wave.get_max_entropy(gen) : wave.get_min_entropy(gen);
+  int argmin;
+  if (orderly_collapse_) {
+    argmin = wave.get_first_undecided_in_order();
+  } else {
+    std::uniform_real_distribution<> pick_dis(0, 1);
+    bool use_max = (max_entropy_probability_ > 0 && pick_dis(gen) < max_entropy_probability_);
+    argmin = use_max ? wave.get_max_entropy(gen) : wave.get_min_entropy(gen);
+  }
   if (argmin == WAVE_CONTRADICTION) {
     if (callbacks.on_contradiction) callbacks.on_contradiction();
     return failure;

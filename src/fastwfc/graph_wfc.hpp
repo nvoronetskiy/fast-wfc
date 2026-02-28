@@ -53,6 +53,7 @@ private:
   double hub_penalty_factor_ = 0.0;
   double rarity_boost_ = 0.0;
   std::vector<double> hub_scores_;
+  bool orderly_collapse_ = false;  // fill from corner (vertex order) instead of min-entropy
 
   std::vector<unsigned> wave_to_output_1d() const noexcept;
   double progress_fraction() const noexcept;
@@ -66,7 +67,8 @@ public:
            GraphWFCCallbacks cbs = {},
            double max_entropy_probability = 0.0,
            double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
-           double rarity_boost = 0.0, std::vector<double> hub_scores = {}) noexcept;
+           double rarity_boost = 0.0, bool orderly_collapse = false,
+           std::vector<double> hub_scores = {}) noexcept;
 
   GraphWFC(const Graph &g, std::vector<double> pattern_freq,
            GraphPropagator::PropagatorState prop_state, unsigned seed,
@@ -74,7 +76,8 @@ public:
            const std::vector<InitialConstraint> &initial,
            double max_entropy_probability = 0.0,
            double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
-           double rarity_boost = 0.0, std::vector<double> hub_scores = {}) noexcept;
+           double rarity_boost = 0.0, bool orderly_collapse = false,
+           std::vector<double> hub_scores = {}) noexcept;
 
   enum ObserveStatus { success, failure, to_continue };
   ObserveStatus observe() noexcept;

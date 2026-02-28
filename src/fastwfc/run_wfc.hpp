@@ -75,6 +75,11 @@ struct WFCRunOptions {
    * When set, WFC runs step-by-step instead of run(); no backtracking.
    */
   std::function<void(const std::vector<unsigned> &)> on_step;
+  /**
+   * If true, collapse in vertex order (0,1,2,...) instead of min-entropy.
+   * For rectangular grid = fill from top-left corner, row by row.
+   */
+  bool orderly_collapse = false;
 };
 
 /** WFC run outcome: result or error code. */
@@ -211,7 +216,7 @@ inline WFCRunResult run_wfc_impl(
   GraphWFC wfc(g, std::move(pf), std::move(ps), static_cast<unsigned>(seed),
                callbacks, initial, opts.max_entropy_probability,
                opts.diversity_penalty, opts.hub_penalty_factor, opts.rarity_boost,
-               std::move(hub_scores_for_wfc));
+               opts.orderly_collapse, std::move(hub_scores_for_wfc));
   for (size_t attempt = 0; attempt <= opts.max_restarts; ++attempt) {
     if (attempt > 0) {
       auto reinit = opts.initial_constraints;

@@ -186,6 +186,14 @@ int Wave::get_max_entropy(std::minstd_rand &gen) const noexcept {
   return static_cast<int>(candidates[dis(gen)]);
 }
 
+int Wave::get_first_undecided_in_order() const noexcept {
+  if (is_impossible) return WAVE_CONTRADICTION;
+  for (unsigned i = 0; i < size; ++i) {
+    if (!is_decided(VertexId(static_cast<int>(i)))) return static_cast<int>(i);
+  }
+  return WAVE_ALL_DECIDED;
+}
+
 void Wave::copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,
                    bool &is_impossible_out) const noexcept {
   cells_out = cells_;

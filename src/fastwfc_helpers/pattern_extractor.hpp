@@ -33,4 +33,11 @@ TilesetExtract extract_tileset(const Bitmap &src, int tile_w, int tile_h);
  */
 TilesetExtract extract_overlapping_patterns(const Bitmap &src, int pattern_size);
 
+/**
+ * Remove patterns that have 0 allowed neighbors in any direction.
+ * Such "boundary-only" tiles have unique edges and constrain placement.
+ * Returns filtered extract; keeps patterns that can go in any cell (periodic).
+ */
+TilesetExtract filter_remove_boundary_only_patterns(const TilesetExtract &ext);
+
 } // namespace fastwfc_helpers

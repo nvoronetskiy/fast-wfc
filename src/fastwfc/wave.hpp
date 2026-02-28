@@ -78,6 +78,9 @@ public:
   /** Highest-entropy undecided cell (more options), or WAVE_ALL_DECIDED, or WAVE_CONTRADICTION. */
   int get_max_entropy(std::minstd_rand &gen) const noexcept;
 
+  /** First undecided cell in vertex order (0,1,2,...). For rectangular = top-left corner fill. */
+  int get_first_undecided_in_order() const noexcept;
+
   /** For backtracking: copy cells, data, is_impossible to provided vectors. */
   void copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,
                bool &is_impossible_out) const noexcept;

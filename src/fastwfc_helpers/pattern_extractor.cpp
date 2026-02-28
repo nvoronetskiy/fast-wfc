@@ -236,6 +236,73 @@ TilesetExtract extract_tileset(const Bitmap &src, int tile_w, int tile_h) {
 }
 
 // -----------------------------------------------------------------------------
+// Filter: remove boundary-only patterns (0 neighbors in some direction)
+// -----------------------------------------------------------------------------
+
+TilesetExtract filter_remove_boundary_only_patterns(const TilesetExtract &ext) {
+  TilesetExtract out;
+  const auto &prop = ext.propagator;
+  if (prop.empty()) return out;
+
+  std::vector<unsigned> old_to_new(prop.size(), static_cast<unsigned>(-1));
+  std::vector<unsigned> kept;
+  for (unsigned p = 0; p < prop.size(); ++p) {
+    bool ok = true;
+    for (int d = 0; d < 4 && ok; ++d) {
+      if (static_cast<int>(prop[p].size()) <= d || prop[p][static_cast<size_t>(d)].empty())
+        ok = false;
+    }
+    if (ok) {
+      old_to_new[p] = static_cast<unsigned>(kept.size());
+      kept.push_back(p);
+    }
+  }
+
+  if (kept.empty() || kept.size() == prop.size()) return ext;
+
+  out.tiles.resize(kept.size());
+  out.frequencies.resize(kept.size());
+  double total = 0;
+  for (size_t i = 0; i < kept.size(); ++i) {
+    out.tiles[i] = ext.tiles[kept[i]];
+    out.frequencies[i] = ext.frequencies[kept[i]];
+    total += out.frequencies[i];
+  }
+  if (total > 0) {
+    for (auto &f : out.frequencies) f /= total;
+  }
+
+  PropagatorBuilder pb(static_cast<unsigned>(kept.size()), 4);
+  for (unsigned p : kept) {
+    unsigned pnew = old_to_new[p];
+    for (int d = 0; d < 4; ++d) {
+      for (unsigned q : prop[p][static_cast<size_t>(d)]) {
+        if (old_to_new[q] != static_cast<unsigned>(-1)) {
+          pb.add_rule(PatternId(pnew), EdgeIndex(d), PatternId(old_to_new[q]));
+        }
+      }
+    }
+  }
+  out.propagator = pb.build();
+
+  out.source_grid_h = ext.source_grid_h;
+  out.source_grid_w = ext.source_grid_w;
+  bool any_removed = false;
+  for (unsigned old_id : ext.source_layout) {
+    if (old_to_new[old_id] == static_cast<unsigned>(-1)) {
+      any_removed = true;
+      break;
+    }
+  }
+  if (!any_removed) {
+    out.source_layout.reserve(ext.source_layout.size());
+    for (unsigned old_id : ext.source_layout)
+      out.source_layout.push_back(old_to_new[old_id]);
+  }
+  return out;
+}
+
+// -----------------------------------------------------------------------------
 // Overlapping model (step-1 sliding window)
 // -----------------------------------------------------------------------------
 

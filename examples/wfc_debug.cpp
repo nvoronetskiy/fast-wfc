@@ -3,9 +3,11 @@
  * run WFC → dump result JSON → render with encoded tiles.
  * Use verify_wfc_result.py to validate the output against propagator.
  *
- * Usage: wfc_debug image.png [--tiled] [--diverse] [--animate] [tile_size] [output_size]
+ * Usage: wfc_debug image.png [--tiled] [--diverse] [--animate] [--orderly] [--no-boundary-tiles] [tiles_x] [tiles_y] [output_size]
  *   Default: overlapping mode, 24x24 grid.
- *   --tiled: use tiled extraction; tile_size (e.g. 64), output_size (e.g. 512).
+ *   --tiled: use tiled extraction by tile COUNT; tiles_x tiles_y (e.g. 8 8) = grid to cut source into.
+ *     Tile size = width/tiles_x x height/tiles_y. Works for any image size.
+ *   --no-boundary-tiles: (tiled only) remove tiles with 0 neighbors in any direction.
  */
 
 #include "fastwfc/graph.hpp"
@@ -57,23 +59,41 @@ static int pick_pattern_size(int w, int h) {
 int main(int argc, char **argv) {
   std::string sample = (argc > 1 && argv[1] && argv[1][0]) ? argv[1] : "samples/Knot.png";
   bool tiled = false;
-  int tile_size = 64, output_size = 512;
+  int tiles_x = 8, tiles_y = 8;
+  int output_size = 512;
   int arg_i = 2;
   bool diverse = false;
   bool animate = false;
+  bool orderly = false;
+  bool no_boundary_tiles = false;
   while (arg_i < argc && argv[arg_i] && argv[arg_i][0] == '-') {
     if (std::string(argv[arg_i]) == "--tiled") tiled = true;
     else if (std::string(argv[arg_i]) == "--diverse") diverse = true;
     else if (std::string(argv[arg_i]) == "--animate") animate = true;
+    else if (std::string(argv[arg_i]) == "--orderly") orderly = true;
+    else if (std::string(argv[arg_i]) == "--no-boundary-tiles") no_boundary_tiles = true;
     ++arg_i;
   }
-  if (arg_i < argc && argv[arg_i]) {
-    int v = std::atoi(argv[arg_i++]);
-    if (v > 0) tile_size = v;
+  int num_count = 0;
+  int v1 = 0, v2 = 0, v3 = 0;
+  for (int i = arg_i; i < argc && argv[i] && argv[i][0] != '-'; ++i) {
+    int v = std::atoi(argv[i]);
+    if (v > 0) {
+      if (num_count == 0) v1 = v;
+      else if (num_count == 1) v2 = v;
+      else if (num_count == 2) v3 = v;
+      ++num_count;
+    }
   }
-  if (arg_i < argc && argv[arg_i]) {
-    int v = std::atoi(argv[arg_i]);
-    if (v > 0) output_size = v;
+  if (num_count == 1) {
+    output_size = v1;
+  } else if (num_count == 2) {
+    tiles_x = tiles_y = v1;
+    output_size = v2;
+  } else if (num_count >= 3) {
+    tiles_x = v1;
+    tiles_y = v2;
+    output_size = v3;
   }
 
   std::string out_dir = make_output_dir();
@@ -97,17 +117,21 @@ int main(int argc, char **argv) {
   bool overlapping = !tiled;
 
   if (tiled) {
-    if (work.width < tile_size || work.height < tile_size) {
-      std::cerr << "  Image too small for tile " << tile_size << "x" << tile_size
-                << "\n";
+    if (tiles_x > work.width || tiles_y > work.height) {
+      std::cerr << "  Image " << work.width << "x" << work.height
+                << " too small for " << tiles_x << "x" << tiles_y << " tiles\n";
       return 1;
     }
-    ext = extract_tileset(work, tile_size, tile_size);
-    grid_w = output_size / tile_size;
-    grid_h = output_size / tile_size;
-    if (grid_w < 1) grid_w = 1;
-    if (grid_h < 1) grid_h = 1;
-    pattern_size = tile_size;
+    int tile_w = work.width / tiles_x;
+    int tile_h = work.height / tiles_y;
+    if (tile_w < 1) tile_w = 1;
+    if (tile_h < 1) tile_h = 1;
+    ext = extract_tileset(work, tile_w, tile_h);
+    if (no_boundary_tiles)
+      ext = filter_remove_boundary_only_patterns(ext);
+    grid_w = tiles_x;
+    grid_h = tiles_y;
+    pattern_size = (tile_w > tile_h) ? tile_w : tile_h;
   } else {
     pattern_size = pick_pattern_size(work.width, work.height);
     grid_h = grid_w = 24;
@@ -118,7 +142,10 @@ int main(int argc, char **argv) {
     std::cerr << "  Extraction failed\n";
     return 1;
   }
-  std::cout << "  Patterns: " << ext.tiles.size() << "\n";
+  std::cout << "  Patterns: " << ext.tiles.size();
+  if (tiled && !ext.tiles.empty())
+    std::cout << " (tile " << ext.tiles[0].width << "x" << ext.tiles[0].height << " px)";
+  std::cout << "\n";
 
   auto tiles_encoded =
       encode_edges_on_tiles(ext.tiles, ext.propagator,
@@ -157,13 +184,14 @@ int main(int argc, char **argv) {
   opts.hub_penalty_factor = 0.5;
   opts.rarity_boost = 1.0;
   opts.diversity_seed_center = diverse;  // --diverse: seed center with less-connected pattern
+  opts.orderly_collapse = orderly;       // --orderly: fill from corner (no jumping)
 
   const unsigned undecided_sentinel = static_cast<unsigned>(ext.propagator.size());
   const std::uint32_t undecided_color = Bitmap::rgba(200, 50, 50);  // red for undecided
 
   int animate_frame = 0;  // must outlive opts.on_step lambda
   if (animate) {
-    opts.max_restarts = tiled ? 100 : 50;  // allow restarts; frames overwrite
+    opts.max_restarts = tiled ? 500 : 100;  // more restarts for difficult tilesets
     opts.on_step = [&](const std::vector<unsigned> &state) {
       std::ostringstream path;
       path << out_dir << "/step_" << std::setfill('0') << std::setw(5)
