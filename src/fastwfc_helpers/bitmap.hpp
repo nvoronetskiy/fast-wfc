@@ -75,26 +75,6 @@ inline Bitmap crop_bitmap(const Bitmap &src, int x, int y, int w, int h) {
   return out;
 }
 
-/** Scale bitmap by nearest-neighbor. */
-inline Bitmap scale_bitmap(const Bitmap &src, int new_w, int new_h) {
-  if (src.empty() || new_w <= 0 || new_h <= 0) return Bitmap();
-  Bitmap out(new_w, new_h);
-  for (int y = 0; y < new_h; ++y) {
-    for (int x = 0; x < new_w; ++x) {
-      int sx = (new_w > 1 && src.width > 0)
-                   ? (x * src.width) / new_w
-                   : 0;
-      int sy = (new_h > 1 && src.height > 0)
-                   ? (y * src.height) / new_h
-                   : 0;
-      if (sx >= src.width) sx = src.width - 1;
-      if (sy >= src.height) sy = src.height - 1;
-      out.at(x, y) = src.at(sx, sy);
-    }
-  }
-  return out;
-}
-
 /** Generate simple tileset: N patterns as tile_w x tile_h blocks. */
 inline Bitmap generate_simple_tileset(int tile_w, int tile_h, int num_tiles,
                                      std::uint32_t bg = Bitmap::rgba(200, 200, 200)) {

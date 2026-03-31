@@ -186,12 +186,44 @@ int Wave::get_max_entropy(std::minstd_rand &gen) const noexcept {
   return static_cast<int>(candidates[dis(gen)]);
 }
 
+int Wave::get_mid_entropy(std::minstd_rand &gen) const noexcept {
+  if (is_impossible) return WAVE_CONTRADICTION;
+  std::vector<std::pair<double, unsigned>> undecided;
+  undecided.reserve(size);
+  for (unsigned i = 0; i < size; ++i) {
+    if (is_decided(VertexId(static_cast<int>(i)))) continue;
+    undecided.emplace_back(cells_[i].entropy, i);
+  }
+  if (undecided.empty()) return WAVE_ALL_DECIDED;
+  if (undecided.size() == 1u) return static_cast<int>(undecided[0].second);
+  std::sort(undecided.begin(), undecided.end(),
+            [](const auto &a, const auto &b) { return a.first < b.first; });
+  size_t mid = undecided.size() / 2;
+  size_t band = std::max(size_t(1), undecided.size() / 4);
+  size_t lo = (mid >= band) ? mid - band : 0;
+  size_t hi = std::min(mid + band, undecided.size() - 1);
+  std::uniform_int_distribution<size_t> dis(lo, hi);
+  return static_cast<int>(undecided[dis(gen)].second);
+}
+
 int Wave::get_first_undecided_in_order() const noexcept {
   if (is_impossible) return WAVE_CONTRADICTION;
   for (unsigned i = 0; i < size; ++i) {
     if (!is_decided(VertexId(static_cast<int>(i)))) return static_cast<int>(i);
   }
   return WAVE_ALL_DECIDED;
+}
+
+int Wave::get_random_undecided(std::minstd_rand &gen) const noexcept {
+  if (is_impossible) return WAVE_CONTRADICTION;
+  std::vector<unsigned> undecided;
+  undecided.reserve(size);
+  for (unsigned i = 0; i < size; ++i) {
+    if (!is_decided(VertexId(static_cast<int>(i)))) undecided.push_back(i);
+  }
+  if (undecided.empty()) return WAVE_ALL_DECIDED;
+  std::uniform_int_distribution<size_t> dis(0, undecided.size() - 1);
+  return static_cast<int>(undecided[dis(gen)]);
 }
 
 void Wave::copy_to(std::vector<CellEntropyState> &cells_out, std::vector<bool> &data_out,

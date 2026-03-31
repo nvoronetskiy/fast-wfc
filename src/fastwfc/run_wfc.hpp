@@ -4,14 +4,14 @@
 #include "graph_propagator.hpp"
 #include "graph_wfc.hpp"
 #include "wfc_result.hpp"
+#include "wfc_strategies.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <optional>
 #include <random>
 #include <set>
-#include <vector>
-#include <utility>
+#include <sstream>
 #include <vector>
 
 /**
@@ -20,66 +20,25 @@
  * Determinism: With a fixed seed, the same (graph, pattern_freq, propagator, seed)
  * produces the same result. The RNG (std::minstd_rand) is deterministic.
  * Use run_wfc(..., seed) for reproducible output.
- *
- * Example:
- *   Graph g = make_rectangular_lattice(10, 10, true);
- *   PropagatorBuilder pb(2, 4);
- *   pb.add_symmetric(PatternId(0), PatternId(1), EdgeIndex(0), EdgeIndex(1));
- *   auto prop = pb.build();
- *   auto result = run_wfc(g, {1.0, 1.0}, prop, 42u);
- *   if (result) {
- *     for (unsigned p : result->pattern_ids()) { ... }
- *   } else {
- *     log_error(WFCRunResult::error_message(result.get_error()));
- *   }
  */
 
 /** Options for run_wfc. */
 struct WFCRunOptions {
-  /** Max restarts on contradiction; 0 = no restarts. */
   size_t max_restarts = 0;
-  /** Max observe+propagate iterations per attempt; 0 = unlimited. */
   size_t max_iterations = 0;
-  /** Max backtrack depth; 0 = use standard run (no backtracking). >0 = use immer backtracking. */
   size_t max_backtrack_depth = 0;
-  /** Fixed (vertex, pattern) constraints applied before main loop. */
   std::vector<InitialConstraint> initial_constraints;
-  /**
-   * Probability [0,1] to pick max-entropy cell (more options) instead of min-entropy.
-   * Higher values encourage diversity; 0 = classic min-entropy only.
-   */
-  double max_entropy_probability = 0.0;
-  /**
-   * Diversity penalty: weight /= (1 + diversity_penalty * usage_count).
-   * Higher values reduce already-used patterns.
-   */
   double diversity_penalty = 0.25;
-  /**
-   * Hub penalty: downweight patterns with many neighbors (they tend to dominate).
-   * weight /= (1 + hub_penalty_factor * normalized_hub_score). 0 = disabled.
-   */
-  double hub_penalty_factor = 0.5;
-  /**
-   * Rarity boost: weight *= (1 + rarity_boost * (1 - hub_score)).
-   * Boosts patterns with few neighbors. 0 = disabled.
-   */
-  double rarity_boost = 2.0;
-  /**
-   * If true, seed center vertex with a random pattern from bottom 25% by neighbor count.
-   * Forces diversity from the start.
-   */
+  double hub_penalty = 0.0;
+
   bool diversity_seed_center = false;
-  /**
-   * Called after each observe+propagate step with visualization state.
-   * State: decided cells have pattern ID, undecided have nb_patterns.
-   * When set, WFC runs step-by-step instead of run(); no backtracking.
-   */
+  int diversity_seed_count = 1;
+
   std::function<void(const std::vector<unsigned> &)> on_step;
-  /**
-   * If true, collapse in vertex order (0,1,2,...) instead of min-entropy.
-   * For rectangular grid = fill from top-left corner, row by row.
-   */
-  bool orderly_collapse = false;
+
+  CellStrategy cell_strategy;
+  PatternStrategy pattern_strategy;
+  PropagationStrategy propagation_strategy;
 };
 
 /** WFC run outcome: result or error code. */
@@ -193,54 +152,75 @@ inline WFCRunResult run_wfc_impl(
   const size_t nb_patterns = prop_state.size();
   std::vector<double> pf = pattern_freq;
   GraphPropagator::PropagatorState ps = prop_state;
-  std::vector<double> hub_scores = (opts.hub_penalty_factor > 0 || opts.rarity_boost > 0 ||
-                                    opts.diversity_seed_center)
-                                      ? compute_hub_scores(ps)
-                                      : std::vector<double>{};
-  std::vector<double> hub_scores_for_wfc = hub_scores;
+
+  const bool need_hub_scores = opts.diversity_seed_center || opts.hub_penalty > 0;
+  std::vector<double> hub_scores =
+      need_hub_scores ? compute_hub_scores(ps) : std::vector<double>{};
+
   auto initial = opts.initial_constraints;
-  if (opts.diversity_seed_center && g.num_vertices > 0 && hub_scores.size() == ps.size()) {
+  if (opts.diversity_seed_center && g.num_vertices > 0 &&
+      hub_scores.size() == ps.size()) {
     std::vector<size_t> by_rarity(hub_scores.size());
     for (size_t i = 0; i < hub_scores.size(); ++i) by_rarity[i] = i;
     std::sort(by_rarity.begin(), by_rarity.end(),
-              [&hub_scores](size_t a, size_t b) { return hub_scores[a] < hub_scores[b]; });
-    // Exclude top 10% hubs (most connected); pick from the rest
+              [&hub_scores](size_t a, size_t b) {
+                return hub_scores[a] < hub_scores[b];
+              });
     size_t exclude = hub_scores.size() / 10;
     size_t n_rare = std::max(size_t(1), hub_scores.size() - exclude);
+    int n_seed = std::clamp(opts.diversity_seed_count, 1, 9);
     std::minstd_rand rng(seed);
     std::uniform_int_distribution<size_t> dist(0, n_rare - 1);
-    unsigned rare_pat = static_cast<unsigned>(by_rarity[dist(rng)]);
-    int center = g.num_vertices / 2;
-    initial.push_back(InitialConstraint{VertexId(center), PatternId(rare_pat)});
+    for (int i = 0; i < n_seed; ++i) {
+      int v = static_cast<int>(
+          (i + 1) * static_cast<size_t>(g.num_vertices) / (n_seed + 1));
+      if (v >= g.num_vertices) v = g.num_vertices - 1;
+      unsigned rare_pat = static_cast<unsigned>(by_rarity[dist(rng)]);
+      initial.push_back(InitialConstraint{VertexId(v), PatternId(rare_pat)});
+    }
   }
+
   GraphWFC wfc(g, std::move(pf), std::move(ps), static_cast<unsigned>(seed),
-               callbacks, initial, opts.max_entropy_probability,
-               opts.diversity_penalty, opts.hub_penalty_factor, opts.rarity_boost,
-               opts.orderly_collapse, std::move(hub_scores_for_wfc));
+               callbacks, initial, opts.diversity_penalty, opts.hub_penalty,
+               need_hub_scores ? hub_scores : std::vector<double>{},
+               opts.cell_strategy, opts.pattern_strategy,
+               opts.propagation_strategy);
+
   for (size_t attempt = 0; attempt <= opts.max_restarts; ++attempt) {
     if (attempt > 0) {
       auto reinit = opts.initial_constraints;
-      if (opts.diversity_seed_center && g.num_vertices > 0 && !hub_scores.empty()) {
+      if (opts.diversity_seed_center && g.num_vertices > 0 &&
+          !hub_scores.empty()) {
         std::vector<size_t> by_rarity(hub_scores.size());
         for (size_t i = 0; i < hub_scores.size(); ++i) by_rarity[i] = i;
         std::sort(by_rarity.begin(), by_rarity.end(),
-                  [&hub_scores](size_t a, size_t b) { return hub_scores[a] < hub_scores[b]; });
+                  [&hub_scores](size_t a, size_t b) {
+                    return hub_scores[a] < hub_scores[b];
+                  });
         size_t exclude = hub_scores.size() / 10;
         size_t n_rare = std::max(size_t(1), hub_scores.size() - exclude);
+        int n_seed = std::clamp(opts.diversity_seed_count, 1, 9);
         std::minstd_rand rng(seed + static_cast<unsigned>(attempt));
         std::uniform_int_distribution<size_t> dist(0, n_rare - 1);
-        unsigned rare_pat = static_cast<unsigned>(by_rarity[dist(rng)]);
-        int center = g.num_vertices / 2;
-        reinit.push_back(InitialConstraint{VertexId(center), PatternId(rare_pat)});
+        for (int i = 0; i < n_seed; ++i) {
+          int v = static_cast<int>(
+              (i + 1) * static_cast<size_t>(g.num_vertices) / (n_seed + 1));
+          if (v >= g.num_vertices) v = g.num_vertices - 1;
+          unsigned rare_pat = static_cast<unsigned>(by_rarity[dist(rng)]);
+          reinit.push_back(
+              InitialConstraint{VertexId(v), PatternId(rare_pat)});
+        }
       }
       wfc.reset(seed + static_cast<unsigned>(attempt), &reinit);
     }
+
     std::optional<std::vector<unsigned>> raw;
     const unsigned undecided_sentinel = static_cast<unsigned>(nb_patterns);
+
     if (opts.on_step) {
       opts.on_step(wfc.get_visualization_state(undecided_sentinel));
-      for (size_t iter = 0; opts.max_iterations == 0 || iter < opts.max_iterations;
-           ++iter) {
+      for (size_t iter = 0;
+           opts.max_iterations == 0 || iter < opts.max_iterations; ++iter) {
         auto status = wfc.observe();
         if (status == GraphWFC::failure) break;
         opts.on_step(wfc.get_visualization_state(undecided_sentinel));
@@ -257,18 +237,19 @@ inline WFCRunResult run_wfc_impl(
     } else {
       raw = wfc.run(opts.max_iterations);
     }
+
     if (raw && static_cast<int>(raw->size()) == g.num_vertices) {
       out.result = WFCResult(std::move(*raw));
       return out;
     }
-    out.partial_result = wfc.get_partial_result(
-        seed + static_cast<std::uint32_t>(attempt));
+    out.partial_result =
+        wfc.get_partial_result(seed + static_cast<std::uint32_t>(attempt));
     if (attempt < opts.max_restarts) callbacks = {};
   }
   out.error = WFCRunResult::Error::algorithm_failed;
   return out;
 }
-} // namespace detail
+}  // namespace detail
 
 /** Run WFC on any graph. */
 [[nodiscard]] inline WFCRunResult run_wfc(
@@ -285,11 +266,12 @@ inline WFCRunResult run_wfc_impl(
     GraphPropagator::PropagatorState &&prop_state, std::uint32_t seed,
     GraphWFCCallbacks callbacks = {}, WFCRunOptions opts = {}) noexcept {
   std::vector<double> pf = (opts.max_restarts > 0)
-                              ? std::vector<double>(pattern_freq)
-                              : std::vector<double>(std::move(pattern_freq));
+                               ? std::vector<double>(pattern_freq)
+                               : std::vector<double>(std::move(pattern_freq));
   GraphPropagator::PropagatorState ps =
-      (opts.max_restarts > 0) ? prop_state
-                             : GraphPropagator::PropagatorState(std::move(prop_state));
+      (opts.max_restarts > 0)
+          ? prop_state
+          : GraphPropagator::PropagatorState(std::move(prop_state));
   return detail::run_wfc_impl(g, pf, ps, seed, std::move(callbacks),
                               std::move(opts));
 }

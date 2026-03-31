@@ -4,6 +4,8 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <random>
+#include <sstream>
 
 void GraphWFC::reset(unsigned seed,
                      const std::vector<InitialConstraint> *initial) noexcept {
@@ -12,6 +14,7 @@ void GraphWFC::reset(unsigned seed,
   propagator.reset();
   pattern_usage_.assign(nb_patterns, 0);
   invalidate_progress_cache();
+  propagator.init_constraint_propagation(wave);
   if (initial) apply_initial_constraints(*initial);
 }
 
@@ -112,32 +115,39 @@ std::vector<unsigned> GraphWFC::get_visualization_state(unsigned undecided_senti
 
 GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    GraphPropagator::PropagatorState prop_state, unsigned seed,
-                   GraphWFCCallbacks cbs, double max_entropy_probability,
-                   double diversity_penalty, double hub_penalty_factor,
-                   double rarity_boost, bool orderly_collapse,
-                   std::vector<double> hub_scores) noexcept
+                   GraphWFCCallbacks cbs,
+                   double diversity_penalty,
+                   double hub_penalty, std::vector<double> hub_scores,
+                   CellStrategy cell_strategy,
+                   PatternStrategy pattern_strategy,
+                   PropagationStrategy propagation_strategy) noexcept
     : gen(seed), patterns_frequencies(std::move(pattern_freq)), graph(g),
       wave(static_cast<unsigned>(g.num_vertices), patterns_frequencies),
       nb_patterns(prop_state.size()), propagator(g, std::move(prop_state)),
       callbacks(std::move(cbs)), pattern_usage_(nb_patterns, 0),
-      max_entropy_probability_(max_entropy_probability),
-      diversity_penalty_(diversity_penalty), hub_penalty_factor_(hub_penalty_factor),
-      rarity_boost_(rarity_boost), orderly_collapse_(orderly_collapse),
-      hub_scores_(std::move(hub_scores)) {
+      diversity_penalty_(diversity_penalty),
+      hub_penalty_(hub_penalty), hub_scores_(std::move(hub_scores)),
+      cell_strategy_(std::move(cell_strategy)),
+      pattern_strategy_(std::move(pattern_strategy)),
+      propagation_strategy_(std::move(propagation_strategy)) {
   normalize(patterns_frequencies);
-  if (hub_scores_.size() != nb_patterns) hub_scores_.clear();
+  propagator.init_constraint_propagation(wave);
 }
 
 GraphWFC::GraphWFC(const Graph &g, std::vector<double> pattern_freq,
                    GraphPropagator::PropagatorState prop_state, unsigned seed,
                    GraphWFCCallbacks cbs,
                    const std::vector<InitialConstraint> &initial,
-                   double max_entropy_probability, double diversity_penalty,
-                   double hub_penalty_factor, double rarity_boost,
-                   bool orderly_collapse, std::vector<double> hub_scores) noexcept
+                   double diversity_penalty,
+                   double hub_penalty, std::vector<double> hub_scores,
+                   CellStrategy cell_strategy,
+                   PatternStrategy pattern_strategy,
+                   PropagationStrategy propagation_strategy) noexcept
     : GraphWFC(g, std::move(pattern_freq), std::move(prop_state), seed, cbs,
-               max_entropy_probability, diversity_penalty, hub_penalty_factor,
-               rarity_boost, orderly_collapse, std::move(hub_scores)) {
+               diversity_penalty,
+               hub_penalty, std::move(hub_scores),
+               std::move(cell_strategy), std::move(pattern_strategy),
+               std::move(propagation_strategy)) {
   apply_initial_constraints(initial);
 }
 
@@ -161,6 +171,13 @@ void GraphWFC::apply_initial_constraints(
   }
 }
 
+void GraphWFC::propagate() noexcept {
+  if (propagation_strategy_.propagate)
+    propagation_strategy_.propagate(propagator, wave);
+  else
+    propagator.propagate(wave);
+}
+
 std::optional<std::vector<unsigned>> GraphWFC::run(size_t max_iterations) noexcept {
   size_t iter = 0;
   while (true) {
@@ -172,20 +189,20 @@ std::optional<std::vector<unsigned>> GraphWFC::run(size_t max_iterations) noexce
       if (callbacks.on_progress) callbacks.on_progress(1.0);
       return wave_to_output_1d();
     }
-    propagator.propagate(wave);
+    propagate();
     ++iter;
   }
 }
 
+int GraphWFC::pick_cell_to_collapse() noexcept {
+  if (wave.has_contradiction()) return WAVE_CONTRADICTION;
+  if (cell_strategy_.pick)
+    return cell_strategy_.pick(wave, pattern_usage_, hub_scores_, gen);
+  return wave.get_min_entropy(gen);
+}
+
 GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
-  int argmin;
-  if (orderly_collapse_) {
-    argmin = wave.get_first_undecided_in_order();
-  } else {
-    std::uniform_real_distribution<> pick_dis(0, 1);
-    bool use_max = (max_entropy_probability_ > 0 && pick_dis(gen) < max_entropy_probability_);
-    argmin = use_max ? wave.get_max_entropy(gen) : wave.get_min_entropy(gen);
-  }
+  int argmin = pick_cell_to_collapse();
   if (argmin == WAVE_CONTRADICTION) {
     if (callbacks.on_contradiction) callbacks.on_contradiction();
     return failure;
@@ -197,31 +214,29 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   for (size_t k = 0; k < nb_patterns; ++k) {
     if (wave.get(VertexId(argmin), PatternId(static_cast<unsigned>(k)))) {
       double w = patterns_frequencies[k] / (1.0 + diversity_penalty_ * pattern_usage_[k]);
-      if (hub_penalty_factor_ > 0 && k < hub_scores_.size())
-        w /= (1.0 + hub_penalty_factor_ * hub_scores_[k]);
-      if (rarity_boost_ > 0 && k < hub_scores_.size())
-        w *= (1.0 + rarity_boost_ * (1.0 - hub_scores_[k]));
+      if (!hub_scores_.empty() && k < hub_scores_.size() && hub_penalty_ > 0)
+        w /= (1.0 + hub_penalty_ * hub_scores_[k]);
       allowed.emplace_back(k, std::max(w, 1e-300));
     }
   }
+  if (allowed.empty()) return failure;
 
   size_t chosen;
-  if (allowed.empty()) {
-    return failure;
-  }
-  double s = 0;
-  for (const auto &[_, w] : allowed) s += w;
-  if (s <= 0 || !std::isfinite(s)) {
-    chosen = allowed[0].first;
+  if (pattern_strategy_.pick) {
+    size_t idx = pattern_strategy_.pick(allowed, pattern_usage_, gen);
+    chosen = allowed[idx].first;
   } else {
-    std::uniform_real_distribution<> dis(0, s);
-    double r = dis(gen);
-    chosen = allowed.back().first;
-    for (const auto &[pat, w] : allowed) {
-      r -= w;
-      if (r <= 0) {
-        chosen = pat;
-        break;
+    double s = 0;
+    for (const auto &[_, w] : allowed) s += w;
+    if (s <= 0 || !std::isfinite(s)) {
+      chosen = allowed[0].first;
+    } else {
+      std::uniform_real_distribution<> dis(0, s);
+      double r = dis(gen);
+      chosen = allowed.back().first;
+      for (const auto &[pat, w] : allowed) {
+        r -= w;
+        if (r <= 0) { chosen = pat; break; }
       }
     }
   }
@@ -236,10 +251,8 @@ GraphWFC::ObserveStatus GraphWFC::observe() noexcept {
   }
   ++pattern_usage_[chosen];
   invalidate_progress_cache();
-  if (callbacks.on_collapse)
-    callbacks.on_collapse(argmin_v, chosen_p);
-  if (callbacks.on_progress)
-    callbacks.on_progress(progress_fraction());
+  if (callbacks.on_collapse) callbacks.on_collapse(argmin_v, chosen_p);
+  if (callbacks.on_progress) callbacks.on_progress(progress_fraction());
   return to_continue;
 }
 
@@ -251,7 +264,7 @@ std::optional<std::vector<unsigned>> GraphWFC::run_backtrack(
     if (max_backtrack_depth > 0 && depth > max_backtrack_depth)
       return std::nullopt;
 
-    int argmin = wave.get_min_entropy(gen);
+    int argmin = pick_cell_to_collapse();
     if (argmin == WAVE_CONTRADICTION) return std::nullopt;
     if (argmin == WAVE_ALL_DECIDED) return wave_to_output_1d();
 
@@ -274,7 +287,7 @@ std::optional<std::vector<unsigned>> GraphWFC::run_backtrack(
           wave.set(cell_v, PatternId(static_cast<unsigned>(k)), false);
         }
       }
-      propagator.propagate(wave);
+      propagate();
       invalidate_progress_cache();
 
       if (wave.has_contradiction()) {
@@ -301,4 +314,23 @@ std::optional<std::vector<unsigned>> GraphWFC::run_backtrack(
   };
 
   return solve(0);
+}
+
+std::string GraphWFC::get_wave_stats_json() const noexcept {
+  std::vector<int> hist(11, 0);  // 1,2,..,9,10,10+
+  int decided = 0;
+  for (int v = 0; v < graph.num_vertices; ++v) {
+    int n = 0;
+    for (size_t k = 0; k < nb_patterns; ++k)
+      if (wave.get(VertexId(v), PatternId(static_cast<unsigned>(k)))) ++n;
+    if (n == 1) ++decided;
+    if (n >= 1 && n <= 10) ++hist[static_cast<size_t>(n - 1)];
+    else if (n > 10) ++hist[10];
+  }
+  std::ostringstream o;
+  o << "{\"decided\":" << decided << ",\"total\":" << graph.num_vertices;
+  for (int i = 0; i < 10; ++i) o << ",\"n" << (i + 1) << "\":" << hist[i];
+  o << ",\"n10plus\":" << hist[10];
+  o << "}";
+  return o.str();
 }

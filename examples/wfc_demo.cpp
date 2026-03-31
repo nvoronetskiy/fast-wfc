@@ -5,6 +5,7 @@
 
 #include "fastwfc/graph.hpp"
 #include "fastwfc/run_wfc.hpp"
+#include "fastwfc/wfc_strategies.hpp"
 #include "fastwfc_helpers/bitmap.hpp"
 #include "fastwfc_helpers/bitmap_io.hpp"
 #include "fastwfc_helpers/map_renderer.hpp"
@@ -53,30 +54,6 @@ static void parse_args(int argc, char **argv, std::string &sample, int &tile_siz
   }
 }
 
-/** Max input dimension before downscale (overlapping model only).
- * Tiled model uses full image - stepping by tile gives few positions. */
-static constexpr int kMaxInputDim = 64;
-
-/** Downscale src if larger than kMaxInputDim. Preserves aspect. */
-static Bitmap maybe_downscale(Bitmap src) {
-  const int maxd = kMaxInputDim;
-  if (src.width <= maxd && src.height <= maxd) return src;
-  int new_w = src.width, new_h = src.height;
-  if (src.width > maxd || src.height > maxd) {
-    if (src.width >= src.height) {
-      new_w = maxd;
-      new_h = (src.height * maxd) / src.width;
-      if (new_h < 2) new_h = 2;
-    } else {
-      new_h = maxd;
-      new_w = (src.width * maxd) / src.height;
-      if (new_w < 2) new_w = 2;
-    }
-    src = scale_bitmap(src, new_w, new_h);
-  }
-  return src;
-}
-
 /** Pick overlapping pattern size N. Capped at 6 - larger N gives too many
  * unique patterns (O(n²) propagator), causes OOM/crash on big images. */
 static int pick_pattern_size(int width, int height) {
@@ -105,10 +82,7 @@ int main(int argc, char **argv) {
     if (!src || src->empty()) {
       std::cerr << "failed\nUsage: wfc_demo [sample.png]\n";
     } else {
-      const int orig_w = src->width, orig_h = src->height;
-      Bitmap work = maybe_downscale(std::move(*src));
-      if (work.width != orig_w || work.height != orig_h)
-        std::cout << "  downscaled " << orig_w << "x" << orig_h << " -> ";
+      Bitmap work = std::move(*src);
       std::cout << work.width << "x" << work.height << ", ";
       const int N = pick_pattern_size(work.width, work.height);
       std::cout << "extract " << N << "x" << N << " patterns... ";
@@ -121,7 +95,7 @@ int main(int argc, char **argv) {
         Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
         WFCRunOptions opts;
         opts.max_restarts = 200;
-        opts.max_entropy_probability = 0.35;
+        opts.cell_strategy = wfc_strategy::mid_entropy();
         std::vector<double> flat(ext.frequencies.size());
         double s = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
@@ -136,10 +110,8 @@ int main(int argc, char **argv) {
           std::cout << "\n  render, save... ";
           auto stitched = result_to_overlapping_image_stitched(out->pattern_ids(),
                                                               grid_sz, grid_sz, ext.tiles, N);
-          save_png(stitched, out_dir + "/wfc_from_sample_stitched_raw.png");
-          auto img = scale_bitmap(stitched, 512, 512);
           std::string path = out_dir + "/wfc_from_sample.png";
-          if (save_png(img, path))
+          if (save_png(stitched, path))
             std::cout << "Saved: " << path << "\n";
           else
             std::cerr << "Failed\n";
@@ -155,7 +127,7 @@ int main(int argc, char **argv) {
     std::cout << "[2/3] Overlapping 512x512...\n";
     auto src = load_image(sample);
     if (src && !src->empty()) {
-      Bitmap work = maybe_downscale(std::move(*src));
+      Bitmap work = std::move(*src);
       const int N = pick_pattern_size(work.width, work.height);
       const int grid_size = 32;
       std::cout << "  extract " << N << "x" << N << " (" << work.width << "x"
@@ -169,7 +141,7 @@ int main(int argc, char **argv) {
         Graph g = make_rectangular_lattice(grid_size, grid_size, true);
         WFCRunOptions opts;
         opts.max_restarts = 100;
-        opts.max_entropy_probability = 0.35;
+        opts.cell_strategy = wfc_strategy::mid_entropy();
         std::vector<double> flat_freq(ext.frequencies.size());
         double sum = 0;
         for (size_t i = 0; i < ext.frequencies.size(); ++i) {
@@ -185,10 +157,8 @@ int main(int argc, char **argv) {
           auto stitched = result_to_overlapping_image_stitched(out->pattern_ids(),
                                                               grid_size, grid_size,
                                                               ext.tiles, N);
-          save_png(stitched, out_dir + "/wfc_512_stitched_raw.png");
-          auto img = scale_bitmap(stitched, 512, 512);
           std::string path = out_dir + "/wfc_512.png";
-          if (save_png(img, path))
+          if (save_png(stitched, path))
             std::cout << "Saved: " << path << "\n";
           else
             std::cerr << "Failed\n";
@@ -231,7 +201,7 @@ int main(int argc, char **argv) {
           Graph g = make_rectangular_lattice(grid_sz, grid_sz, true);
           WFCRunOptions opts;
           opts.max_restarts = 500;
-          opts.max_entropy_probability = 0.35;
+          opts.cell_strategy = wfc_strategy::mid_entropy();
           std::vector<double> flat_freq(ext.frequencies.size());
           double sum = 0;
           for (size_t i = 0; i < ext.frequencies.size(); ++i) {
@@ -250,14 +220,12 @@ int main(int argc, char **argv) {
             ids = &*out.partial_result;
           }
           if (ids) {
-            std::vector<Bitmap> scaled(ext.tiles.size());
-            for (size_t i = 0; i < ext.tiles.size(); ++i)
-              scaled[i] = scale_bitmap(ext.tiles[i], render_tile, render_tile);
+            const int tw = ext.tiles[0].width;
+            const int th = ext.tiles[0].height;
             std::cout << "\n  render " << grid_sz << "x" << grid_sz << " @ "
-                      << render_tile << "px/tile... ";
+                      << tw << "x" << th << " px/tile... ";
             auto img = result_to_tileset_image(*ids, grid_sz,
-                                               grid_sz, scaled, render_tile,
-                                               render_tile);
+                                               grid_sz, ext.tiles, tw, th);
             std::string path = out_dir + "/wfc_tiled.png";
             if (save_png(img, path))
               std::cout << "Saved: " << path << " (" << img.width << "x"

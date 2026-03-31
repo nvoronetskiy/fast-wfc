@@ -3,6 +3,7 @@
 #include <functional>
 #include <optional>
 #include <random>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "types.hpp"
 #include "wave.hpp"
 #include "wave_backtrack.hpp"
+#include "wfc_strategies.hpp"
 
 /** Callbacks for visualization / debugging. */
 struct GraphWFCCallbacks {
@@ -48,12 +50,15 @@ private:
   GraphWFCCallbacks callbacks;
   mutable int cached_collapsed_ = -1;
   std::vector<size_t> pattern_usage_;
-  double max_entropy_probability_ = 0.0;
   double diversity_penalty_ = 0.15;
-  double hub_penalty_factor_ = 0.0;
-  double rarity_boost_ = 0.0;
+  double hub_penalty_ = 0.0;
   std::vector<double> hub_scores_;
-  bool orderly_collapse_ = false;  // fill from corner (vertex order) instead of min-entropy
+
+  CellStrategy cell_strategy_;
+  PatternStrategy pattern_strategy_;
+  PropagationStrategy propagation_strategy_;
+
+  int pick_cell_to_collapse() noexcept;
 
   std::vector<unsigned> wave_to_output_1d() const noexcept;
   double progress_fraction() const noexcept;
@@ -65,23 +70,27 @@ public:
   GraphWFC(const Graph &g, std::vector<double> pattern_freq,
            GraphPropagator::PropagatorState prop_state, unsigned seed,
            GraphWFCCallbacks cbs = {},
-           double max_entropy_probability = 0.0,
-           double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
-           double rarity_boost = 0.0, bool orderly_collapse = false,
-           std::vector<double> hub_scores = {}) noexcept;
+           double diversity_penalty = 0.15,
+           double hub_penalty = 0.0, std::vector<double> hub_scores = {},
+           CellStrategy cell_strategy = {},
+           PatternStrategy pattern_strategy = {},
+           PropagationStrategy propagation_strategy = {}) noexcept;
 
   GraphWFC(const Graph &g, std::vector<double> pattern_freq,
            GraphPropagator::PropagatorState prop_state, unsigned seed,
            GraphWFCCallbacks cbs,
            const std::vector<InitialConstraint> &initial,
-           double max_entropy_probability = 0.0,
-           double diversity_penalty = 0.15, double hub_penalty_factor = 0.0,
-           double rarity_boost = 0.0, bool orderly_collapse = false,
-           std::vector<double> hub_scores = {}) noexcept;
+           double diversity_penalty = 0.15,
+           double hub_penalty = 0.0, std::vector<double> hub_scores = {},
+           CellStrategy cell_strategy = {},
+           PatternStrategy pattern_strategy = {},
+           PropagationStrategy propagation_strategy = {}) noexcept;
 
   enum ObserveStatus { success, failure, to_continue };
   ObserveStatus observe() noexcept;
-  void propagate() noexcept { propagator.propagate(wave); }
+
+  /** Run propagation through the configured strategy (default = full fixpoint). */
+  void propagate() noexcept;
 
   /** Progress: fraction of vertices that are collapsed (0..1). */
   double progress() const noexcept { return progress_fraction(); }
@@ -108,4 +117,7 @@ public:
    */
   std::optional<std::vector<unsigned>> run_backtrack(
       size_t max_backtrack_depth = 1000) noexcept;
+
+  /** Debug: returns JSON with decided count, options histogram (n1, n2, n3..n10plus). */
+  std::string get_wave_stats_json() const noexcept;
 };

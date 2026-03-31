@@ -177,15 +177,13 @@ TEST_CASE("WFC - chess 4x4 periodic", "[rect]") {
   REQUIRE(result->satisfies(g, prop));
 }
 
-TEST_CASE("WFC - empty propagator fails validation", "[rect]") {
+TEST_CASE("WFC - empty propagator fails (no valid solution)", "[rect]") {
   auto prop = make_empty_propagator();
   auto cfg = RectangularConfig{}.propagator_state(prop).frequencies(uniform_frequencies(2))
       .height(2).width(2).periodic(true).seed(0);
   auto result = run_wfc_rectangular(cfg);
-
-  REQUIRE(result.has_value());
-  Graph g = make_rectangular_lattice(2, 2, true);
-  REQUIRE_FALSE(result->satisfies(g, prop));
+  // No patterns can be adjacent → init_constraint_propagation removes all, algorithm fails.
+  REQUIRE_FALSE(result.has_value());
 }
 
 TEST_CASE("WFC - chain propagator", "[rect]") {
@@ -513,11 +511,10 @@ TEST_CASE("tiled WFC - checkerboard roundtrip (visual unit test)", "[tileset]") 
       ext.source_layout, ext.source_grid_h, ext.source_grid_w, ext.tiles,
       tile_w, tile_h);
   REQUIRE(!src_img.empty());
-  // Interior extraction: compare with center region (offset 1 tile)
-  Bitmap expected_interior =
-      crop_bitmap(src, tile_w, tile_h,
-                  ext.source_grid_w * tile_w, ext.source_grid_h * tile_h);
-  REQUIRE(src_img.pixels == expected_interior.pixels);
+  // source_layout is full grid, so expected = full source
+  Bitmap expected = crop_bitmap(src, 0, 0, ext.source_grid_w * tile_w,
+                                ext.source_grid_h * tile_h);
+  REQUIRE(src_img.pixels == expected.pixels);
 
   const int grid_h = ext.source_grid_h, grid_w = ext.source_grid_w;
   Graph g = make_rectangular_lattice(grid_h, grid_w, true);
@@ -527,7 +524,7 @@ TEST_CASE("tiled WFC - checkerboard roundtrip (visual unit test)", "[tileset]") 
   auto img = result_to_tileset_image(out->pattern_ids(), grid_h, grid_w,
                                      ext.tiles, tile_w, tile_h);
   REQUIRE(!img.empty());
-  REQUIRE(img.pixels == expected_interior.pixels);
+  REQUIRE(img.pixels == expected.pixels);
 
   (void)save_png(img, "test_golden_checkerboard.png");
 }
@@ -551,15 +548,44 @@ TEST_CASE("tiled WFC - source layout satisfies propagator (ref-0.png)", "[tilese
       ext.source_layout, ext.source_grid_h, ext.source_grid_w, ext.tiles,
       tile_w, tile_h);
   REQUIRE(!src_img.empty());
-  Bitmap expected_interior =
-      crop_bitmap(work, tile_w, tile_h,
-                  ext.source_grid_w * tile_w, ext.source_grid_h * tile_h);
-  REQUIRE(src_img.pixels == expected_interior.pixels);
+  // source_layout is full grid, so expected = full work image
+  Bitmap expected = crop_bitmap(work, 0, 0, ext.source_grid_w * tile_w,
+                                ext.source_grid_h * tile_h);
+  REQUIRE(src_img.pixels == expected.pixels);
 
   Graph g =
       make_rectangular_lattice(ext.source_grid_h, ext.source_grid_w, false);
   WFCResult src_result(ext.source_layout);
   REQUIRE(src_result.satisfies(g, ext.propagator));
+}
+
+TEST_CASE("merge_identical_tiles - deduplicates", "[tileset]") {
+  PropagatorBuilder pb(3, 4);
+  pb.add_rule(PatternId(0), EdgeIndex(0), PatternId(1));
+  pb.add_rule(PatternId(1), EdgeIndex(3), PatternId(0));
+  pb.add_rule(PatternId(0), EdgeIndex(1), PatternId(2));
+  pb.add_rule(PatternId(2), EdgeIndex(2), PatternId(0));
+  pb.add_rule(PatternId(1), EdgeIndex(0), PatternId(2));
+  pb.add_rule(PatternId(2), EdgeIndex(3), PatternId(1));
+  PropagatorState prop = pb.build();
+  Bitmap tile_a(2, 2);
+  for (auto &p : tile_a.pixels) p = Bitmap::rgba(255, 0, 0);
+  Bitmap tile_b(2, 2);
+  for (auto &p : tile_b.pixels) p = Bitmap::rgba(0, 255, 0);
+  TilesetExtract ext;
+  ext.tiles = {tile_a, tile_b, tile_a};
+  ext.frequencies = {0.4, 0.2, 0.4};
+  ext.propagator = prop;
+  ext.source_layout = {0, 1, 2, 1};
+  ext.source_grid_h = 2;
+  ext.source_grid_w = 2;
+  TilesetExtract merged;
+  MergeStats stats = merge_identical_tiles_with_stats(ext, merged);
+  REQUIRE(stats.patterns_before == 3u);
+  REQUIRE(stats.patterns_after == 2u);
+  REQUIRE(stats.groups_merged == 1u);
+  REQUIRE(merged.tiles.size() == 2u);
+  REQUIRE(merged.source_layout.size() == 4u);
 }
 
 // -----------------------------------------------------------------------------
@@ -593,14 +619,17 @@ TEST_CASE("WFC - hex fully connected", "[hex]") {
 // -----------------------------------------------------------------------------
 
 TEST_CASE("result_to_tileset_image", "[render]") {
-  auto bmp = generate_checkerboard(4, 4);
+  auto bmp = generate_checkerboard(8, 8);
   auto ext = extract_tileset(bmp, 2, 2);
-  auto out = run_wfc(make_rectangular_lattice(2, 2, true), ext.frequencies, ext.propagator, 1u);
+  // Use same setup as "extract_tileset - WFC from extracted tiles".
+  auto out = run_wfc(make_rectangular_lattice(ext.source_grid_h, ext.source_grid_w, false),
+                     ext.frequencies, ext.propagator, 1u);
   REQUIRE(out.has_value());
-  auto img = result_to_tileset_image(out->pattern_ids(), 2, 2, ext.tiles, 2, 2);
+  auto img = result_to_tileset_image(out->pattern_ids(), ext.source_grid_h, ext.source_grid_w,
+                                     ext.tiles, 2, 2);
   REQUIRE(!img.empty());
-  REQUIRE(img.width == 4);
-  REQUIRE(img.height == 4);
+  REQUIRE(img.width == ext.source_grid_w * 2);
+  REQUIRE(img.height == ext.source_grid_h * 2);
 }
 
 TEST_CASE("result_to_index_image", "[render]") {

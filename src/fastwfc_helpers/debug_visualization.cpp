@@ -1,5 +1,6 @@
 #include "debug_visualization.hpp"
 #include <nlohmann/json.hpp>
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <vector>
@@ -153,6 +154,32 @@ bool dump_result_json(const std::string &path, int grid_h, int grid_w,
   j["grid_h"] = grid_h;
   j["grid_w"] = grid_w;
   j["pattern_ids"] = pattern_ids;
+  std::ofstream f(path);
+  if (!f) return false;
+  f << j.dump(2);
+  return f.good();
+}
+
+bool dump_source_metrics(const std::string &path,
+                         const std::vector<double> &frequencies,
+                         size_t source_cells) {
+  double source_entropy = 0;
+  size_t unique_nonzero = 0;
+  for (double f : frequencies) {
+    if (f > 0) {
+      source_entropy -= f * std::log2(f + 1e-300);
+      ++unique_nonzero;
+    }
+  }
+  size_t n = source_cells;
+  double max_ent = std::log2(std::min(unique_nonzero, n) + 1);
+  double source_entropy_norm = (max_ent > 0) ? (source_entropy / max_ent) : 0;
+
+  nlohmann::json j;
+  j["source_entropy"] = source_entropy;
+  j["source_entropy_norm"] = source_entropy_norm;
+  j["source_cells"] = static_cast<std::uint64_t>(source_cells);
+  j["source_unique_patterns"] = static_cast<std::uint64_t>(unique_nonzero);
   std::ofstream f(path);
   if (!f) return false;
   f << j.dump(2);

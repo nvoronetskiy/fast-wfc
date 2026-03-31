@@ -45,6 +45,17 @@ public:
   void add_to_propagator(VertexId vertex, PatternId pattern) noexcept;
   void propagate(Wave &wave) noexcept;
 
+  /** BFS propagation with depth limit. Stops enqueuing beyond max_depth hops. */
+  void propagate_limited(Wave &wave, int max_depth) noexcept;
+
+  /** Discard pending propagation queue without processing. */
+  void clear_pending() noexcept { propagating.clear(); }
+
+  /** Ban patterns with 0 compatible count in any direction, then propagate.
+   * Must be called after init, before first observe. Ensures boundary-only
+   * patterns are removed from cells where they have no valid neighbor. */
+  void init_constraint_propagation(Wave &wave) noexcept;
+
   /** For backtracking: copy compatible array (size = V*P*D). */
   void copy_compatible_to(std::vector<std::uint16_t> &out) const noexcept;
   /** For backtracking: restore compatible from snapshot. */

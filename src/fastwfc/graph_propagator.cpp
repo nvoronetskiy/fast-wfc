@@ -23,6 +23,28 @@ void GraphPropagator::reset() noexcept {
   init_compatible();
 }
 
+void GraphPropagator::init_constraint_propagation(Wave &wave) noexcept {
+  if (graph.num_vertices <= 0) return;
+  std::vector<bool> added(static_cast<size_t>(graph.num_vertices) * patterns_size,
+                         false);
+  for (int v = 0; v < graph.num_vertices; ++v) {
+    for (unsigned p = 0; p < patterns_size; ++p) {
+      if (added[static_cast<size_t>(v) * patterns_size + p]) continue;
+      for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
+        int d = graph.edge_direction[i];
+        if (!in_bounds(d)) continue;
+        if (compatible[idx(v, p, d)] == 0) {
+          add_to_propagator(VertexId(v), PatternId(p));
+          wave.set(VertexId(v), PatternId(p), false);
+          added[static_cast<size_t>(v) * patterns_size + p] = true;
+          break;
+        }
+      }
+    }
+  }
+  propagate(wave);
+}
+
 void GraphPropagator::init_compatible() noexcept {
   if (graph.num_vertices <= 0) return;
   for (int v = 0; v < graph.num_vertices; ++v) {
@@ -69,6 +91,40 @@ void GraphPropagator::propagate(Wave &wave) noexcept {
         if (val == 0) {
           add_to_propagator(VertexId(u), PatternId(q));
           wave.set(VertexId(u), PatternId(q), false);
+        }
+      }
+    }
+  }
+}
+
+void GraphPropagator::propagate_limited(Wave &wave, int max_depth) noexcept {
+  struct Entry { int vertex; unsigned pattern; int depth; };
+  std::vector<Entry> queue;
+  queue.reserve(propagating.size());
+  for (auto &[v, p] : propagating)
+    queue.push_back({v, p, 0});
+  propagating.clear();
+
+  size_t head = 0;
+  while (head < queue.size()) {
+    auto [v, pattern, depth] = queue[head++];
+
+    for (int i = graph.vertex_offset[v]; i < graph.vertex_offset[v + 1]; ++i) {
+      int u = graph.edge_target[i];
+      int d = graph.edge_direction[i];
+      int rev = graph.edge_neighbor_direction[i];
+      if (!in_bounds(d) || !in_bounds(rev)) continue;
+
+      const auto &patterns = propagator_state[pattern][static_cast<size_t>(d)];
+      for (unsigned q : patterns) {
+        auto &val = compatible[idx(u, q, rev)];
+        if (val == 0) continue;
+        --val;
+        if (val == 0) {
+          add_to_propagator(VertexId(u), PatternId(q));
+          wave.set(VertexId(u), PatternId(q), false);
+          if (depth + 1 < max_depth)
+            queue.push_back({u, q, depth + 1});
         }
       }
     }

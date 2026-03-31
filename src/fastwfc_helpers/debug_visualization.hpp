@@ -2,6 +2,7 @@
 
 #include "bitmap.hpp"
 #include "fastwfc/graph_propagator.hpp"
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -38,5 +39,14 @@ bool dump_propagator_json(const std::string &path,
  */
 bool dump_result_json(const std::string &path, int grid_h, int grid_w,
                       const std::vector<unsigned> &pattern_ids);
+
+/**
+ * Dump source pattern metrics (reference for tuning).
+ * Format: { "source_entropy", "source_entropy_norm", "source_cells", "source_unique_patterns" }
+ * Output entropy should ideally be in the ballpark of source_entropy.
+ */
+bool dump_source_metrics(const std::string &path,
+                         const std::vector<double> &frequencies,
+                         size_t source_cells);
 
 } // namespace fastwfc_helpers
