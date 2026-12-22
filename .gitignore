@@ -24,3 +24,6 @@ lib/*
 **/compile_commands.json
 **/*.cmake
 **/_deps
+__pycache__/
+*.pyc
+*.log
